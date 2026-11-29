@@ -51,7 +51,7 @@ def test_search_jobs_bg_sanitizes_keywords():
     repo.client = C()
     repo.search_jobs_bg(keywords=["a),(b.c", "C++ Разработчик", "().,"])
     f = captured["or"]
-    assert "title.wfts.abc" in f and "C++ Разработчик" in f
+    assert "title.wfts.ab.c" in f and "wfts..," not in f and "C++ Разработчик" in f
     assert "(" not in f and ")" not in f and f.count(".wfts.") == 4
 
 

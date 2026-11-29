@@ -551,7 +551,7 @@ class SupabaseRepository:
                 for kw in keywords:
                     if not kw:
                         continue
-                    clean = re.sub(r"[^\w .+#-]|_", "", kw).strip()
+                    clean = re.sub(r"[^\w .+#-]|_", "", kw).strip(" .")
                     if clean:
                         # Full-text websearch respects word boundaries (e.g. 'AI' won't match 'email' or 'training')
                         conditions.append(f"title.wfts.{clean}")
