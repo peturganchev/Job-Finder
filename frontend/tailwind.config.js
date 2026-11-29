@@ -14,8 +14,8 @@ const THEMES = {
     line: '#A9C8E8', subtle: '#BCD6F1', accent: '#B02E12', 'on-accent': '#EAF3FC',
   },
   dark: {
-    bg: '#0E1E19', surface: '#142821', ink: '#F1EBD0', muted: '#9DB0A4',
-    line: '#24392F', subtle: '#1B3229', accent: '#F2D34B', 'on-accent': '#0E1E19',
+    bg: '#15110E', surface: '#1D1814', ink: '#F1E7D6', muted: '#B0A291',
+    line: '#2E2620', subtle: '#251F1A', accent: '#F2D34B', 'on-accent': '#15110E',
   },
 };
 const TOKENS = Object.keys(THEMES.light);

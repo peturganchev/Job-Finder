@@ -20,7 +20,6 @@ interface JobsViewProps {
 }
 
 const TAGS_KEY = 'jf_simple_tags';
-const DEFAULT_TAGS = ['AI Engineer', 'Python'];
 const DEFAULT_SOURCES = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs'];
 const PAGE_SIZE = 25;
 const REMOTE_WORDS = ['remote', 'дистанцион', 'wfh', 'вкъщи', 'хибридно', 'hybrid'];
@@ -46,9 +45,9 @@ const matchesTags = (j: Job, tags: string[]) => {
 const loadTags = (): string[] => {
   try {
     const saved = localStorage.getItem(TAGS_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_TAGS;
+    return saved ? JSON.parse(saved) : [];
   } catch {
-    return DEFAULT_TAGS;
+    return [];
   }
 };
 
@@ -166,10 +165,11 @@ export const JobsView: React.FC<JobsViewProps> = ({
 
   const startScan = async () => {
     if (scanning) return;
-    let keywords = input.trim() ? addTags(input) : tags;
+    const keywords = input.trim() ? addTags(input) : tags;
     if (keywords.length === 0) {
-      keywords = DEFAULT_TAGS;
-      saveTags(keywords);
+      setStatusLine('Добави поне една ключова дума (напр. длъжност или технология), за да сканираш.');
+      document.getElementById('jobs-keywords')?.focus();
+      return;
     }
 
     // Keep the account's keywords in sync (the backend and market stats read them).
