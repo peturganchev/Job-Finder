@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Loader2, AlertCircle } from 'lucide-react';
 import { apiSuggestKeywords } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import type { KeywordHelperAnswers, KeywordHelperResponse } from '../types';
 
 interface AiKeywordHelperProps {
@@ -20,6 +21,18 @@ const MODES: { value: NonNullable<KeywordHelperAnswers['work_mode']>; label: str
   { value: 'any', label: 'Без значение' },
 ];
 
+// Last questionnaire answers stay on this device only, per account, so both entry points
+// (Обяви and Профил) open with what the user already told the helper.
+const answersKey = (userId?: string) => `jf_ai_helper_answers:${userId ?? 'anon'}`;
+const loadAnswers = (userId?: string): KeywordHelperAnswers | null => {
+  try {
+    const raw = localStorage.getItem(answersKey(userId));
+    return raw ? (JSON.parse(raw) as KeywordHelperAnswers) : null;
+  } catch {
+    return null;
+  }
+};
+
 const labelCls = 'block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5';
 const fieldCls =
   'w-full px-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink';
@@ -32,6 +45,7 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
   onAdd,
   showExclude = true,
 }) => {
+  const { user } = useAuth();
   const [role, setRole] = useState('');
   const [experience, setExperience] = useState('');
   const [goal, setGoal] = useState('');
@@ -55,8 +69,14 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
   useEffect(() => {
     if (!open) return;
     trigger.current = document.activeElement as HTMLElement | null;
-    setRole(profile?.current_title ?? '');
-    setLikes((profile?.current_skills ?? []).join(', ').slice(0, 500));
+    const saved = loadAnswers(user?.id);
+    setRole(saved?.current_role ?? profile?.current_title ?? '');
+    setExperience(saved?.experience ?? '');
+    setGoal(saved?.goal ?? '');
+    setLikes(saved?.likes ?? (profile?.current_skills ?? []).join(', ').slice(0, 500));
+    setAvoid(saved?.avoid ?? '');
+    setMode(saved?.work_mode ?? 'any');
+    setCity(saved?.city ?? '');
     reqId.current += 1;
     setResult(null);
     setError(null);
@@ -68,6 +88,13 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The profile may arrive after the modal opened (Обяви loads it on open): fill only empty fields.
+  useEffect(() => {
+    if (!open) return;
+    if (profile?.current_title) setRole((v) => v || profile.current_title || '');
+    if (profile?.current_skills?.length) setLikes((v) => v || profile.current_skills!.join(', ').slice(0, 500));
+  }, [open, profile?.current_title, profile?.current_skills]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +134,11 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
     if (likes.trim()) answers.likes = likes.trim();
     if (avoid.trim()) answers.avoid = avoid.trim();
     if (city.trim()) answers.city = city.trim();
+    try {
+      localStorage.setItem(answersKey(user?.id), JSON.stringify(answers));
+    } catch {
+      /* storage full or blocked: prefill just won't persist */
+    }
     const id = ++reqId.current;
     try {
       const res = await apiSuggestKeywords(answers, authToken);
