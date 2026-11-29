@@ -138,7 +138,9 @@ def _run_search_job(
     user_profile = db_settings.get("profile_data")
     user_keywords = db_settings.get("keywords") or []
     user_sources = db_settings.get("sources")
-    user_max_jobs = db_settings.get("max_jobs_per_source")
+    rp = db_settings.get("roadmap_progress")
+    ui_prefs = rp.get("_ui_preferences", {}) if isinstance(rp, dict) else {}
+    user_max_jobs = db_settings.get("max_jobs_per_source") or ui_prefs.get("max_jobs_per_source")
     user_blacklist_titles = db_settings.get("blacklist_titles") or []
     user_blacklist_companies = db_settings.get("blacklist_companies") or []
 
@@ -150,7 +152,7 @@ def _run_search_job(
         _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} позиции със статус 'нови'.", user_id=user_id, access_token=access_token)
 
     keywords = (request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"])[:20]
-    max_jobs = request.max_jobs or user_max_jobs or 15
+    max_jobs = min(int(request.max_jobs or user_max_jobs or 15), 100)
 
     if request.sources and "all" not in request.sources:
         active_sources = request.sources

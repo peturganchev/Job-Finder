@@ -260,9 +260,9 @@ def test_settings_flow():
         "theme": "dark",
         "max_jobs_per_source": 25,
     })
-    assert update_res.status_code == 200
-    assert update_res.json()["success"] is True
-    print("✅ POST /api/settings passed (Updated ui_mode=simple, max_jobs=25)")
+    # Offline (no Supabase) nothing can be persisted, so the API must not claim success.
+    assert update_res.status_code == 503
+    print("✅ POST /api/settings correctly reports that nothing was saved offline")
 
     # 3. POST /api/settings/verify-gemini
     verify_res = client.post("/api/settings/verify-gemini", json={"api_key": "invalid_test_key"})

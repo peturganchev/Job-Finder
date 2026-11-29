@@ -110,6 +110,7 @@ def update_settings(
     user_id = user["id"]
     access_token = user.get("access_token")
     client = get_supabase_client()
+    saved = False
     if client:
         try:
             if access_token:
@@ -147,6 +148,7 @@ def update_settings(
 
             try:
                 client.table("user_settings").upsert(update_payload, on_conflict="user_id").execute()
+                saved = True
             except Exception as upsert_err:
                 err_str = str(upsert_err).lower()
                 print(f"⚠️ Primary user_settings upsert error: {err_str}")
@@ -189,11 +191,18 @@ def update_settings(
 
                 try:
                     target_client.table("user_settings").upsert(fallback_payload, on_conflict="user_id").execute()
+                    saved = True
                     print("✅ Resilient user_settings upsert succeeded with embedded _ui_preferences.")
                 except Exception as final_err:
                     print(f"⚠️ Resilient user_settings upsert failed: {final_err}")
         except Exception as e:
             print(f"⚠️ Error updating Supabase user_settings: {e}")
+
+    if not saved:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Настройките не бяха запазени. Опитайте отново.",
+        )
 
     return StandardMessageResponse(
         success=True,

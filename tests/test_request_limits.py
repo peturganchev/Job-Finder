@@ -62,3 +62,18 @@ def test_cv_rejects_oversized_upload():
 
 def test_cv_text_capped():
     assert client.post("/api/cv/parse-text", json={"text": "a" * 50_001}).status_code == 422
+
+
+def test_search_uses_saved_max_jobs_when_request_omits_it(monkeypatch):
+    class FakeRepo:
+        limit = None
+
+        def search_jobs_bg(self, keywords, limit):
+            FakeRepo.limit = limit
+            return []
+
+    monkeypatch.setattr(search, "_load_user_settings", lambda *a: {"max_jobs_per_source": 40, "sources": ["jobs_bg"]})
+    monkeypatch.setattr(search, "get_repository", lambda **kw: FakeRepo())
+    assert search.SearchRequest().max_jobs is None
+    search.execute_search_job("t-max", search.SearchRequest(), TEST_USER["id"], None)
+    assert FakeRepo.limit == 80  # max_jobs * 2

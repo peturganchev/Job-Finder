@@ -64,10 +64,10 @@ class SearchRequest(BaseModel):
         description="List of portal sources (dev.bg, jobs.bg, linkedin, himalayas, euremotejobs, hackernews) or ['all']"
     )
     max_jobs: Optional[int] = Field(
-        default=15,
+        default=None,
         ge=1,
         le=100,
-        description="Maximum number of positions to fetch per portal"
+        description="Maximum number of positions to fetch per portal. If omitted, uses the saved setting."
     )
     clear_new: Optional[bool] = Field(
         default=False,
