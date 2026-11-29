@@ -1,5 +1,7 @@
 import React from 'react';
 import { MAIN_TABS } from './navTabs';
+import { useT } from '../i18n';
+import { shellStrings } from '../i18n/strings/shell';
 
 interface MobileNavProps {
   currentTab: string;
@@ -7,9 +9,11 @@ interface MobileNavProps {
   counts?: Partial<Record<string, number>>;
 }
 
-export const MobileNav: React.FC<MobileNavProps> = ({ currentTab, onSelectTab, counts = {} }) => (
+export const MobileNav: React.FC<MobileNavProps> = ({ currentTab, onSelectTab, counts = {} }) => {
+  const t = useT(shellStrings);
+  return (
   <nav
-    aria-label="Основна навигация"
+    aria-label={t('mainNav')}
     className="md:hidden shrink-0 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
   >
     {MAIN_TABS.map((tab) => {
@@ -25,10 +29,11 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentTab, onSelectTab, c
             active ? 'font-bold text-ink bg-subtle' : 'font-semibold text-muted'
           }`}
         >
-          <span>{tab.label}</span>
+          <span>{t(tab.labelKey)}</span>
           {count !== undefined && <span className="font-mono text-xs font-medium text-muted">{count}</span>}
         </button>
       );
     })}
   </nav>
-);
+  );
+};

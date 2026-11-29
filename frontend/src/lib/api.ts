@@ -2,6 +2,7 @@
  * API client library for Job-Finder v2 FastAPI backend.
  */
 import { API_BASE_URL, supabase } from './supabase';
+import { getLang } from '../i18n';
 import type { Job, MarketStats, KeywordHelperAnswers, KeywordHelperResponse } from '../types';
 
 export interface JobListResponse {
@@ -47,6 +48,7 @@ export interface CoverLetterResponse {
 function getHeaders(token?: string | null): HeadersInit {
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
+    'X-UI-Language': getLang(),
   };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;

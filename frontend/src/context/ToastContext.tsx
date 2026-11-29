@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { useT } from '../i18n';
+import { shellStrings } from '../i18n/strings/shell';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export type ToastType = 'success' | 'error' | 'info';
@@ -19,6 +21,7 @@ interface ToastContextType {
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const t = useT(shellStrings);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const removeToast = useCallback((id: string) => {
@@ -70,7 +73,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
               <button
                 type="button"
-                aria-label="Затвори"
+                aria-label={t('close')}
                 onClick={() => removeToast(toast.id)}
                 className="text-muted hover:text-ink p-1 rounded hover:bg-subtle shrink-0"
               >

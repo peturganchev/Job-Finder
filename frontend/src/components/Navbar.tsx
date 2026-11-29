@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { MAIN_TABS } from './navTabs';
+import { LANGS, useLang, useT } from '../i18n';
+import { shellStrings } from '../i18n/strings/shell';
 
 
 interface NavbarProps {
@@ -32,6 +34,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user, signOut, isWaitlistAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { lang, setLang } = useLang();
+  const t = useT(shellStrings);
+  const otherLang = LANGS.find((l) => l.id !== lang)!;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -87,7 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </button>
 
       {user && (
-        <nav aria-label="Основна навигация" className="hidden md:flex flex-wrap gap-1">
+        <nav aria-label={t('mainNav')} className="hidden md:flex flex-wrap gap-1">
           {MAIN_TABS.map((tab) => {
             const active = currentTab === tab.id;
             const count = counts[tab.id];
@@ -101,7 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   active ? 'bg-subtle font-bold text-ink' : 'font-semibold text-muted hover:bg-subtle hover:text-ink'
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
                 {count !== undefined && <span className="font-mono text-[13px] font-medium text-muted">{count}</span>}
               </button>
             );
@@ -119,7 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2 min-h-[44px] px-2 text-sm text-muted hover:text-ink disabled:hover:text-muted"
           >
             {apiWaking && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
-            <span>{apiWaking ? 'Сървърът се събужда…' : 'Сървърът спи · събуди'}</span>
+            <span>{apiWaking ? t('serverWaking') : t('serverAsleep')}</span>
           </button>
         )}
         {apiHealthy && lastScanLabel && (
@@ -131,7 +136,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               ref={triggerRef}
               type="button"
-              aria-label="Профил и настройки"
+              aria-label={t('profileMenu')}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
@@ -142,29 +147,32 @@ export const Navbar: React.FC<NavbarProps> = ({
             {menuOpen && (
               <div
                 role="menu"
-                aria-label="Профил и настройки"
+                aria-label={t('profileMenu')}
                 className="absolute right-0 top-full mt-2 z-50 w-64 p-1.5 rounded-lg border border-line bg-surface shadow-sm"
               >
                 <p className="px-3 pt-2 pb-2 text-sm text-muted truncate">{user.email}</p>
                 <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('settings'))}>
-                  Настройки
+                  {t('settings')}
                 </button>
                 {isWaitlistAdmin && (
                   <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('roadmap'))}>
-                    Пътна карта
+                    {t('roadmap')}
                   </button>
                 )}
                 {isWaitlistAdmin && (
                   <button role="menuitem" type="button" className={menuItem} onClick={() => choose(onOpenAdmin)}>
-                    Заявки за достъп
+                    {t('accessRequests')}
                   </button>
                 )}
                 <button role="menuitem" type="button" className={menuItem} onClick={() => choose(toggleTheme)}>
-                  {theme === 'dark' ? 'Светла тема' : 'Тъмна тема'}
+                  {theme === 'dark' ? t('lightTheme') : t('darkTheme')}
+                </button>
+                <button role="menuitem" type="button" lang={otherLang.id} className={menuItem} onClick={() => choose(() => setLang(otherLang.id))}>
+                  {otherLang.label}
                 </button>
                 <div aria-hidden="true" className="my-1 h-px bg-line" />
                 <button role="menuitem" type="button" className={`${menuItem} text-muted`} onClick={() => choose(signOut)}>
-                  Изход
+                  {t('signOut')}
                 </button>
               </div>
             )}
@@ -176,21 +184,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={toggleTheme}
               className="min-h-[44px] px-3 rounded text-sm font-semibold text-muted hover:bg-subtle hover:text-ink"
             >
-              {theme === 'dark' ? 'Светла тема' : 'Тъмна тема'}
+              {theme === 'dark' ? t('lightTheme') : t('darkTheme')}
+            </button>
+            <button
+              type="button"
+              lang={otherLang.id}
+              onClick={() => setLang(otherLang.id)}
+              className="min-h-[44px] px-3 rounded text-sm font-semibold text-muted hover:bg-subtle hover:text-ink"
+            >
+              {otherLang.label}
             </button>
             <button
               type="button"
               onClick={onOpenWaitlist}
               className="hidden sm:flex items-center min-h-[44px] px-4 rounded border border-line text-ink font-semibold hover:bg-subtle"
             >
-              Поискай достъп
+              {t('requestAccess')}
             </button>
             <button
               type="button"
               onClick={onOpenAuth}
               className="flex items-center min-h-[44px] px-4 rounded bg-ink text-surface font-bold"
             >
-              Вход
+              {t('signIn')}
             </button>
           </div>
         )}

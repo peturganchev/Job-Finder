@@ -1,6 +1,6 @@
 export const MAIN_TABS = [
-  { id: 'jobs', label: 'Обяви' },
-  { id: 'applications', label: 'Кандидатури' },
-  { id: 'profile', label: 'Профил' },
-  { id: 'insights', label: 'Анализ' },
+  { id: 'jobs', labelKey: 'tabJobs' },
+  { id: 'applications', labelKey: 'tabApplications' },
+  { id: 'profile', labelKey: 'tabProfile' },
+  { id: 'insights', labelKey: 'tabInsights' },
 ] as const;

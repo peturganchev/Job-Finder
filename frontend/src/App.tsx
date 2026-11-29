@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
+import { LanguageProvider, useT } from './i18n';
+import { shellStrings } from './i18n/strings/shell';
 import { Navbar } from './components/Navbar';
 import { MobileNav } from './components/MobileNav';
 import { AuthModal } from './components/AuthModal';
@@ -19,14 +21,17 @@ import type { Job, ApplicationStatus, MarketStats } from './types';
 const PAGE = 'max-w-6xl mx-auto px-4 sm:px-6 py-8';
 const TABS = ['jobs', 'applications', 'profile', 'insights', 'settings', 'roadmap'];
 
-function lastScanLabel(jobs: Job[]): string | null {
+function lastScanLabel(
+  jobs: Job[],
+  t: (key: 'lastScanMin' | 'lastScanHours' | 'lastScanDays', vars: { n: number }) => string,
+): string | null {
   const times = jobs.map((j) => Date.parse(j.scraped_at || '')).filter((t) => !Number.isNaN(t));
   if (times.length === 0) return null;
   const minutes = Math.max(0, Math.round((Date.now() - Math.max(...times)) / 60000));
-  if (minutes < 60) return `Последно сканиране преди ${minutes} мин`;
+  if (minutes < 60) return t('lastScanMin', { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `Последно сканиране преди ${hours} ч`;
-  return `Последно сканиране преди ${Math.round(hours / 24)} дни`;
+  if (hours < 24) return t('lastScanHours', { n: hours });
+  return t('lastScanDays', { n: Math.round(hours / 24) });
 }
 
 
@@ -34,6 +39,7 @@ function AppContent() {
   const { user, session, loading: authLoading, isWaitlistAdmin } = useAuth();
   const { applyServerTheme } = useTheme();
   const { showError, showInfo } = useToast();
+  const t = useT(shellStrings);
 
   // 1. Detect if the user arrived via registration/invite link (?register=true, #register, or #type=invite)
   const initialInvite = (() => {
@@ -152,7 +158,7 @@ function AppContent() {
   const handleWakeBackend = useCallback(async () => {
     if (apiWaking || apiHealthy) return;
     setApiWaking(true);
-    showInfo('Сървърът се събужда. Обикновено отнема около 40 секунди.');
+    showInfo(t('waking'));
     try {
       const ok = await apiWakeBackend(() => {});
       setApiWaking(false);
@@ -160,12 +166,12 @@ function AppContent() {
         setApiHealthy(true);
         loadJobs();
       } else {
-        showError('Сървърът се забави. Опитайте отново след малко.');
+        showError(t('wakeSlow'));
       }
     } catch (err) {
       console.error('Error waking backend:', err);
       setApiWaking(false);
-      showError('Сървърът не отговаря. Опитайте отново след малко.');
+      showError(t('wakeDown'));
     }
   }, [apiWaking, apiHealthy, showInfo, showError, loadJobs]);
 
@@ -312,7 +318,7 @@ function AppContent() {
     } catch (err) {
       console.error('Status update failed, rolling back:', err);
       if (before) setJobs((prev) => prev.map((j) => (j.id === jobId ? before : j)));
-      showError('Промяната не беше записана. Опитайте отново.');
+      showError(t('statusNotSaved'));
     }
   };
 
@@ -325,7 +331,7 @@ function AppContent() {
     } catch (err) {
       console.error('Job delete failed:', err);
       setJobs(before);
-      showError('Обявата не беше изтрита. Опитайте отново.');
+      showError(t('deleteFailed'));
     }
   };
 
@@ -346,7 +352,7 @@ function AppContent() {
   if (authLoading) {
     return (
       <div className="h-dvh flex items-center justify-center bg-bg text-muted" role="status">
-        Зареждане…
+        {t('loading')}
       </div>
     );
   }
@@ -363,7 +369,7 @@ function AppContent() {
         apiWaking={apiWaking}
         onWakeBackend={handleWakeBackend}
         counts={counts}
-        lastScanLabel={lastScanLabel(jobs)}
+        lastScanLabel={lastScanLabel(jobs, t)}
       />
 
       <main
@@ -374,11 +380,10 @@ function AppContent() {
         {!user ? (
           <section className="max-w-xl mx-auto px-6 py-16 sm:py-24 flex flex-col gap-6">
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">
-              Обявите, които наистина пасват на профила ти.
+              {t('heroTitle')}
             </h1>
             <p className="text-lg text-muted max-w-[52ch]">
-              Job-Finder събира обяви от dev.bg, jobs.bg, LinkedIn и други, оценява колко пасват на опита ти
-              и пази кандидатурите ти на едно място.
+              {t('heroBody')}
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -386,25 +391,25 @@ function AppContent() {
                 onClick={() => handleOpenAuth('signin')}
                 className="min-h-[48px] px-6 rounded-lg bg-accent text-on-accent font-bold"
               >
-                Вход
+                {t('signIn')}
               </button>
               <button
                 type="button"
                 onClick={() => setIsWaitlistOpen(true)}
                 className="min-h-[48px] px-6 rounded-lg border border-line text-ink font-semibold hover:bg-subtle"
               >
-                Поискай достъп
+                {t('requestAccess')}
               </button>
             </div>
             <p className="text-sm text-muted">
-              Достъпът е с покана. Заявките се преглеждат ръчно.{' '}
+              {t('inviteOnly')}{' '}
               <a
                 href="https://www.archevyn.dev/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-ink underline underline-offset-[3px]"
               >
-                Поверителност
+                {t('privacy')}
               </a>
             </p>
           </section>
@@ -495,6 +500,7 @@ function AppContent() {
 
 export function App() {
   return (
+    <LanguageProvider>
     <AuthProvider>
       <ThemeProvider>
         <ToastProvider>
@@ -502,6 +508,7 @@ export function App() {
         </ToastProvider>
       </ThemeProvider>
     </AuthProvider>
+    </LanguageProvider>
   );
 }
 
