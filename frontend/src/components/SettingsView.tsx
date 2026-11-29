@@ -21,6 +21,7 @@ import {
   Rocket,
   Sun,
   Moon,
+  RefreshCw,
 } from 'lucide-react';
 import { apiGetSettings, apiUpdateSettings, apiVerifyGeminiKey, type SettingsData } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -165,10 +166,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       });
   }, [session, applyServerTheme]);
 
-  // Verify Key Handler
+  // Verify Key Handler (empty input = the saved key, checked by the backend)
   const handleVerifyKey = async () => {
     const keyToTest = apiKeyInput.trim();
-    if (!keyToTest) {
+    if (!keyToTest && !maskedKey) {
       setKeyValidationStatus({
         valid: false,
         message: 'Моля, въведете API ключ преди тестване.',
@@ -646,17 +647,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             <Cpu className="w-4 h-4 text-teal-400" />
             <span>Избор на Gemini Модел за Анализ</span>
           </label>
-          <select
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500 transition"
-          >
-            {availableModels.map((m) => (
-              <option key={m} value={m} className="bg-slate-900 text-white">
-                {m} {m === 'gemini-3.5-flash' ? '(Препоръчителен - бърз & точен)' : ''}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-2">
+            <select
+              value={selectedModel}
+              onChange={(e) => setSelectedModel(e.target.value)}
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-none focus:border-emerald-500 transition"
+            >
+              {availableModels.map((m) => (
+                <option key={m} value={m} className="bg-slate-900 text-white">
+                  {m} {m === 'gemini-3.5-flash' ? '(Препоръчителен - бърз & точен)' : ''}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleVerifyKey}
+              disabled={verifyingKey || (!apiKeyInput.trim() && !maskedKey)}
+              title="Зарежда актуалните модели за въведения или записания ключ"
+              className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 shrink-0"
+            >
+              {verifyingKey ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5 text-teal-400" />
+              )}
+              <span>Зареди модели</span>
+            </button>
+          </div>
           <p className="text-[11px] text-slate-500">
             Списъкът показва реално достъпните модели за вашия акаунт в Google AI Studio.
           </p>

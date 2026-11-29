@@ -229,6 +229,14 @@ def verify_gemini_key(
 ):
     key = req.api_key.strip()
     if not key:
+        # No key typed: use the saved one (the browser can't read it since migration 007).
+        client = get_user_settings_client(user.get("access_token"))
+        try:
+            res = client.table("user_settings").select("gemini_api_key").eq("user_id", str(user["id"])).limit(1).execute() if client else None
+            key = ((res.data or [{}])[0].get("gemini_api_key") or "").strip() if res else ""
+        except Exception as e:
+            print(f"⚠️ Could not load saved Gemini key: {e}")
+    if not key:
         return GeminiVerifyResponse(
             valid=False,
             models=[],

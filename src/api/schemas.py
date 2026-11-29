@@ -208,7 +208,7 @@ class SettingsUpdateRequest(BaseModel):
 
 
 class GeminiVerifyRequest(BaseModel):
-    api_key: str = Field(..., description="Google Gemini API Key to verify")
+    api_key: str = Field("", description="Key to verify; empty = the user's saved key")
 
 
 class GeminiVerifyResponse(BaseModel):
