@@ -119,7 +119,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Иван Иванов"
-                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
+                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
                 />
               </div>
 
@@ -134,7 +134,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ivan@example.com"
-                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
+                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
                 />
               </div>
 
@@ -148,7 +148,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Напр. AI Engineer, Python, LangChain, Remote позиции..."
-                  className="w-full px-3.5 py-2.5 rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink resize-none"
+                  className="w-full px-3.5 py-2.5 rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink resize-none"
                 />
               </div>
 

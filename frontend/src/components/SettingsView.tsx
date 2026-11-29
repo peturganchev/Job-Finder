@@ -271,10 +271,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
   const card = 'p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-5';
   const inputCls =
-    'w-full bg-surface border border-line rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink';
+    'w-full bg-surface border border-muted/70 rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:border-ink';
   const secondaryBtn =
     'min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
-  const tagBox = 'flex flex-wrap gap-2 p-3 rounded border border-line bg-surface min-h-[50px] items-center';
+  const tagBox = 'flex flex-wrap gap-2 p-3 rounded border border-muted/70 bg-surface min-h-[50px] items-center focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink';
   const tagCls =
     'inline-flex items-center gap-1.5 pl-2.5 pr-1 min-h-[32px] rounded border border-line bg-subtle text-ink text-sm font-medium';
   const tagRemove =

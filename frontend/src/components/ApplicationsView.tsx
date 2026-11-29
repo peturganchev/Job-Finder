@@ -34,6 +34,7 @@ const MOVE_ITEMS: { status: ApplicationStatus; label: string; muted?: boolean }[
   { status: 'offer', label: 'Оферта' },
   { status: 'rejected', label: 'Отказаха ми', muted: true },
   { status: 'archived', label: 'Отказах се · архивирай', muted: true },
+  { status: 'new', label: 'Върни в „Обяви“', muted: true },
 ];
 
 function daysSince(job: Job): number | null {
@@ -100,8 +101,16 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
       const t = e.target as Node;
       if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) onToggle(null);
     };
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) onToggle(null);
+    };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('focusin', onFocus);
+    };
   }, [open, onToggle]);
 
   const onMenuKey = (e: React.KeyboardEvent) => {

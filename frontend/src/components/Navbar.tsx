@@ -38,19 +38,29 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
+    const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
+    const outside = (e: Event) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
         triggerRef.current?.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const list = items();
+        const i = list.indexOf(document.activeElement as HTMLButtonElement);
+        const next = e.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+        list[next]?.focus();
       }
     };
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('focusin', outside);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('mousedown', outside);
+      document.removeEventListener('focusin', outside);
       document.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
@@ -139,9 +149,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('settings'))}>
                   Настройки
                 </button>
-                <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('roadmap'))}>
-                  Пътна карта
-                </button>
+                {isWaitlistAdmin && (
+                  <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('roadmap'))}>
+                    Пътна карта
+                  </button>
+                )}
                 {isWaitlistAdmin && (
                   <button role="menuitem" type="button" className={menuItem} onClick={() => choose(onOpenAdmin)}>
                     Заявки за достъп
@@ -159,6 +171,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         ) : (
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="min-h-[44px] px-3 rounded text-sm font-semibold text-muted hover:bg-subtle hover:text-ink"
+            >
+              {theme === 'dark' ? 'Светла тема' : 'Тъмна тема'}
+            </button>
             <button
               type="button"
               onClick={onOpenWaitlist}

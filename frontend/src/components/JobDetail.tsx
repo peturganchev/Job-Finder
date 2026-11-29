@@ -74,7 +74,7 @@ export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
       }`}
     >
       <span className="flex w-10 flex-none flex-col gap-[7px]">
-        <span className={`font-mono text-[21px] font-semibold leading-none ${scoreTone(score)}`}>
+        <span className={`font-mono text-[21px] font-bold leading-none ${scoreTone(score)}`}>
           {score ?? '—'}
         </span>
         <span aria-hidden="true" className="block h-[3px] rounded-sm bg-line">
@@ -103,13 +103,16 @@ interface JobDetailProps {
   authToken?: string | null;
   onStatus: (status: ApplicationStatus) => void;
   onBack: () => void;
+  onCoverLetter?: (coverLetter: string) => void;
+  onDelete?: () => void;
+  backRef?: React.Ref<HTMLButtonElement>;
 }
 
 const sectionTitle = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
 const secondaryBtn =
   'min-h-[44px] rounded border border-line px-4 font-semibold hover:bg-subtle disabled:opacity-60';
 
-export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, onBack }) => {
+export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, onBack, onCoverLetter, onDelete, backRef }) => {
   const [coverLetter, setCoverLetter] = useState<string | null>(job.cover_letter || null);
   const [letterOpen, setLetterOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -133,6 +136,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
         authToken
       );
       setCoverLetter(res.cover_letter);
+      onCoverLetter?.(res.cover_letter);
     } catch (err: unknown) {
       setLetterError(err instanceof Error ? err.message : 'Неуспешно генериране на писмото.');
     } finally {
@@ -154,12 +158,13 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
   return (
     <article className="flex flex-col gap-7 p-6 sm:p-8">
       <button
+        ref={backRef}
         type="button"
         onClick={onBack}
         className="-ml-2 flex min-h-[44px] items-center gap-2 self-start rounded px-2 font-semibold text-muted hover:bg-subtle lg:hidden"
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-        Назад към обявите
+        Назад
       </button>
 
       <div className="flex flex-wrap items-start justify-between gap-6">
@@ -204,6 +209,11 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           <span className="px-2 text-sm text-muted">
             Етап: <span className="font-semibold text-ink">{STAGE_LABELS[stage]}</span>
           </span>
+        )}
+        {(stage === 'archived' || stage === 'rejected') && (
+          <button type="button" onClick={() => onStatus('new')} className={secondaryBtn}>
+            Върни в „Обяви“
+          </button>
         )}
         {(stage === 'new' || stage === 'saved') && (
           <button
@@ -308,6 +318,20 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
             {showDescription ? 'Скрий описанието' : 'Покажи пълното описание'}
           </button>
           {showDescription && <Paragraphs text={job.description} className="max-w-[70ch] leading-relaxed" />}
+        </div>
+      )}
+
+      {onDelete && (
+        <div className="border-t border-line pt-5">
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('Да изтрия ли обявата от списъка ти? Това не може да се върне.')) onDelete();
+            }}
+            className="min-h-[44px] rounded px-2 -ml-2 text-sm font-semibold text-muted hover:bg-subtle hover:text-ink"
+          >
+            Изтрий обявата
+          </button>
         </div>
       )}
     </article>

@@ -13,7 +13,7 @@ import { ProfileView } from './components/ProfileView';
 import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
 import { RoadmapPortfolioView } from './components/RoadmapPortfolioView';
-import { apiFetchJobs, apiUpdateJobStatus, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
+import { apiFetchJobs, apiUpdateJobStatus, apiDeleteJob, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
 import type { Job, ApplicationStatus, MarketStats } from './types';
 
 const PAGE = 'max-w-6xl mx-auto px-4 sm:px-6 py-8';
@@ -31,7 +31,7 @@ function lastScanLabel(jobs: Job[]): string | null {
 
 
 function AppContent() {
-  const { user, session, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading, isWaitlistAdmin } = useAuth();
   const { applyServerTheme } = useTheme();
   const { showError, showInfo } = useToast();
 
@@ -136,7 +136,8 @@ function AppContent() {
     const requestId = ++jobsRequestId.current;
     setLoadingJobs(true);
     try {
-      const data = await apiFetchJobs({}, tokenRef.current);
+      // High limit: scans add jobs, and saved/applied ones must never fall off the list.
+      const data = await apiFetchJobs({ limit: 1000 }, tokenRef.current);
       if (requestId !== jobsRequestId.current) return; // stale response
       setJobs(data.jobs || []);
       setApiHealthy(true);
@@ -297,21 +298,40 @@ function AppContent() {
     prevTabRef.current = activeTab;
   }, [activeTab, currentUserId, loadJobs]);
 
-  // Optimistic Job Status Update
+  // Optimistic status update; on failure only this job is restored.
   const handleStatusChange = async (jobId: string | number, newStatus: ApplicationStatus) => {
-    const prevJobs = [...jobs];
-    // Optimistic UI update
+    const before = jobs.find((j) => j.id === jobId);
     setJobs((prev) =>
       prev.map((j) => (j.id === jobId ? { ...j, status: newStatus, updated_at: new Date().toISOString() } : j))
     );
-
     try {
       await apiUpdateJobStatus(jobId, newStatus, session?.access_token);
     } catch (err) {
       console.error('Status update failed, rolling back:', err);
-      setJobs(prevJobs); // Rollback
+      if (before) setJobs((prev) => prev.map((j) => (j.id === jobId ? before : j)));
+      showError('Промяната не беше записана. Опитайте отново.');
     }
   };
+
+  const handleDeleteJob = async (jobId: string | number) => {
+    const before = jobs;
+    setJobs((prev) => prev.filter((j) => j.id !== jobId));
+    setSelectedJobId(null);
+    try {
+      await apiDeleteJob(jobId, session?.access_token);
+    } catch (err) {
+      console.error('Job delete failed:', err);
+      setJobs(before);
+      showError('Обявата не беше изтрита. Опитайте отново.');
+    }
+  };
+
+  const handleCoverLetter = (jobId: string | number, coverLetter: string) => {
+    setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, cover_letter: coverLetter } : j)));
+  };
+
+  // Where "Назад" in the job detail should go (it can be opened from Кандидатури)
+  const [returnTab, setReturnTab] = useState<string | null>(null);
 
   const counts = {
     jobs: jobs.filter((j) => j.status === 'new').length,
@@ -373,7 +393,17 @@ function AppContent() {
                 Поискай достъп
               </button>
             </div>
-            <p className="text-sm text-muted">Достъпът е с покана. Заявките се преглеждат ръчно.</p>
+            <p className="text-sm text-muted">
+              Достъпът е с покана. Заявките се преглеждат ръчно.{' '}
+              <a
+                href="https://www.archevyn.dev/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-ink underline underline-offset-[3px]"
+              >
+                Поверителност
+              </a>
+            </p>
           </section>
         ) : (
           <>
@@ -388,7 +418,15 @@ function AppContent() {
                 activeSources={activeSources}
                 maxJobsPerSource={maxJobsPerSource}
                 selectedJobId={selectedJobId}
-                onSelectedJobChange={setSelectedJobId}
+                onSelectedJobChange={(id) => {
+                  setSelectedJobId(id);
+                  if (id === null && returnTab) {
+                    setCurrentTab(returnTab);
+                    setReturnTab(null);
+                  }
+                }}
+                onCoverLetter={handleCoverLetter}
+                onDelete={handleDeleteJob}
               />
               </div>
             )}
@@ -399,12 +437,13 @@ function AppContent() {
                 onStatusChange={handleStatusChange}
                 onOpenJob={(job) => {
                   setSelectedJobId(job.id);
+                  setReturnTab('applications');
                   setCurrentTab('jobs');
                 }}
               />
             )}
 
-            {activeTab === 'roadmap' && <div className={PAGE}><RoadmapPortfolioView /></div>}
+            {activeTab === 'roadmap' && isWaitlistAdmin && <div className={PAGE}><RoadmapPortfolioView /></div>}
 
             {activeTab === 'profile' && <div className={PAGE}><ProfileView /></div>}
 

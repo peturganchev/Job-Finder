@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Job, ApplicationStatus } from '../types';
-import { apiStartSearch, apiGetSearchStatus } from '../lib/api';
+import { apiStartSearch, apiGetSearchStatus, apiUpdateSettings } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { JobDetail, JobRow, SourceOptions } from './JobDetail';
 
@@ -15,13 +15,15 @@ interface JobsViewProps {
   maxJobsPerSource?: number;
   selectedJobId?: string | number | null;
   onSelectedJobChange?: (id: string | number | null) => void;
+  onCoverLetter?: (jobId: string | number, coverLetter: string) => void;
+  onDelete?: (jobId: string | number) => void;
 }
 
 const TAGS_KEY = 'jf_simple_tags';
 const DEFAULT_TAGS = ['AI Engineer', 'Python'];
 const DEFAULT_SOURCES = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs'];
 const PAGE_SIZE = 25;
-const REMOTE_WORDS = ['remote', 'дистанцион', 'wfh', 'вкъщи', 'хибридно'];
+const REMOTE_WORDS = ['remote', 'дистанцион', 'wfh', 'вкъщи', 'хибридно', 'hybrid'];
 
 const stripEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').trim();
 
@@ -30,6 +32,15 @@ const jobTime = (j: Job) => Date.parse(j.posted_date || '') || Date.parse(j.scra
 const isRemote = (j: Job) => {
   const text = `${j.location || ''} ${j.title || ''}`.toLowerCase();
   return REMOTE_WORDS.some((w) => text.includes(w));
+};
+
+// A job matches the keyword tags if any tag appears in its text (as the old list view did).
+const matchesTags = (j: Job, tags: string[]) => {
+  if (tags.length === 0) return true;
+  const text = [j.title, j.company, j.search_keyword, j.description, ...(j.matched_skills ?? []), ...(j.missing_skills ?? [])]
+    .join(' ')
+    .toLowerCase();
+  return tags.some((t) => text.includes(t.toLowerCase()));
 };
 
 const loadTags = (): string[] => {
@@ -43,11 +54,11 @@ const loadTags = (): string[] => {
 
 const toggleClass = (on: boolean) =>
   `min-h-[44px] rounded border px-3.5 text-[15px] font-semibold ${
-    on ? 'border-ink bg-ink text-surface' : 'border-line bg-surface hover:bg-subtle'
+    on ? 'border-ink bg-ink text-surface' : 'border-muted/70 bg-surface hover:bg-subtle'
   }`;
 
 const selectClass =
-  'min-h-[44px] rounded border border-line bg-surface px-3.5 text-[15px] font-semibold text-ink hover:bg-subtle';
+  'min-h-[44px] rounded border border-muted/70 bg-surface px-3.5 text-[15px] font-semibold text-ink hover:bg-subtle';
 
 export const JobsView: React.FC<JobsViewProps> = ({
   jobs,
@@ -59,6 +70,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
   maxJobsPerSource = 25,
   selectedJobId,
   onSelectedJobChange,
+  onCoverLetter,
+  onDelete,
 }) => {
   const { showSuccess, showError } = useToast();
 
@@ -78,6 +91,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   const [localSelected, setLocalSelected] = useState<string | number | null>(null);
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  const backRef = useRef<HTMLButtonElement>(null);
   const selectedId = selectedJobId !== undefined ? selectedJobId : localSelected;
   const select = (id: string | number | null) => {
     setLocalSelected(id);
@@ -91,6 +106,13 @@ export const JobsView: React.FC<JobsViewProps> = ({
     },
     []
   );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (selectedId == null) return;
@@ -149,6 +171,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
       keywords = DEFAULT_TAGS;
       saveTags(keywords);
     }
+
+    // Keep the account's keywords in sync (the backend and market stats read them).
+    apiUpdateSettings({ search_keywords: keywords }, authToken).catch(() => {});
 
     setScanning(true);
     setProgress(0);
@@ -226,14 +251,23 @@ export const JobsView: React.FC<JobsViewProps> = ({
         (!onlyRemote || isRemote(j)) &&
         (!onlySalary || !!j.salary) &&
         (source === 'all' || j.source === source) &&
-        (minScore === 0 || (j.match_score ?? 0) >= minScore)
+        (minScore === 0 || (j.match_score ?? 0) >= minScore) &&
+        matchesTags(j, tags)
     );
     return filtered.sort((a, b) =>
       sort === 'newest'
         ? jobTime(b) - jobTime(a)
         : (b.match_score ?? -1) - (a.match_score ?? -1)
     );
-  }, [newJobs, onlyRemote, onlySalary, source, minScore, sort]);
+  }, [newJobs, onlyRemote, onlySalary, source, minScore, sort, tags]);
+
+  // Back to the first page whenever the list definition changes
+  const listKey = `${onlyRemote}|${onlySalary}|${source}|${minScore}|${sort}|${tags.join(',')}`;
+  const [prevListKey, setPrevListKey] = useState(listKey);
+  if (prevListKey !== listKey) {
+    setPrevListKey(listKey);
+    setVisible(PAGE_SIZE);
+  }
 
   const shown = list.slice(0, visible);
   const picked = selectedId != null ? jobs.find((j) => j.id === selectedId) : undefined;
@@ -243,7 +277,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
     const idx = list.findIndex((j) => j.id === job.id);
     onStatusChange(job.id, status);
     if (idx === -1) return;
-    const next = list[idx + 1] ?? list[idx - 1] ?? null;
+    const nextIdx = list[idx + 1] ? idx + 1 : idx - 1;
+    const next = list[nextIdx] ?? null;
+    if (next && nextIdx >= visible) setVisible((v) => v + PAGE_SIZE);
     select(next ? next.id : null);
   };
 
@@ -255,12 +291,18 @@ export const JobsView: React.FC<JobsViewProps> = ({
     setVisible(PAGE_SIZE);
   };
 
-  const hasFilters = onlyRemote || onlySalary || source !== 'all' || minScore > 0;
+  // On phones the detail is a full-screen dialog: move focus into it when it opens.
+  const mobileDialog = !wide && Boolean(picked);
+  useEffect(() => {
+    if (mobileDialog) backRef.current?.focus();
+  }, [mobileDialog, picked?.id]);
+
+  const hasFilters = onlyRemote || onlySalary || source !== 'all' || minScore > 0 || tags.length > 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 font-sans text-ink">
       <div className="flex flex-none flex-wrap items-center gap-3">
-        <div className="flex min-h-[48px] flex-[1_1_420px] flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-1.5 focus-within:border-ink">
+        <div className="flex min-h-[48px] flex-[1_1_420px] flex-wrap items-center gap-2 rounded-lg border border-muted/70 bg-surface px-3.5 py-1.5 focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
           <Search aria-hidden="true" className="h-[18px] w-[18px] flex-none text-muted" />
           {tags.map((tag, i) => (
             <span key={tag} className="flex items-center gap-0.5 rounded bg-subtle pl-2.5 text-[15px] font-semibold">
@@ -366,7 +408,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
                 <span>Зареждам обявите…</span>
               ) : hasFilters && newJobs.length > 0 ? (
                 <>
-                  <span>Няма обяви по тези филтри.</span>
+                  <span>Няма обяви по тези филтри и ключови думи.</span>
                   <button type="button" onClick={clearFilters} className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px]">
                     Изчисти филтрите
                   </button>
@@ -392,6 +434,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
           className={`fixed inset-0 z-40 overflow-y-auto bg-bg lg:static lg:z-auto lg:block lg:min-h-0 lg:min-w-0 lg:flex-[2.2_1_0%] lg:rounded-lg lg:border lg:border-line lg:bg-surface ${
             picked ? '' : 'hidden'
           }`}
+          {...(mobileDialog ? { role: 'dialog', 'aria-modal': true, 'aria-label': picked?.title } : {})}
         >
           {selectedJob ? (
             <JobDetail
@@ -400,6 +443,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
               authToken={authToken}
               onStatus={(status) => handleStatus(selectedJob, status)}
               onBack={() => select(null)}
+              backRef={backRef}
+              onCoverLetter={(text) => onCoverLetter?.(selectedJob.id, text)}
+              onDelete={onDelete ? () => onDelete(selectedJob.id) : undefined}
             />
           ) : (
             <p className="p-8 text-sm text-muted">Избери обява от списъка.</p>

@@ -192,9 +192,9 @@ export const ProfileView: React.FC = () => {
 
   const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
   const inputCls =
-    'w-full bg-surface border border-line rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink';
+    'w-full bg-surface border border-muted/70 rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:border-ink';
   const tagBox =
-    'flex flex-wrap gap-2 p-3 rounded border border-line bg-surface min-h-[50px] items-center';
+    'flex flex-wrap gap-2 p-3 rounded border border-muted/70 bg-surface min-h-[50px] items-center focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink';
   const tagCls =
     'inline-flex items-center gap-1.5 pl-2.5 pr-1 min-h-[32px] rounded border border-line bg-subtle text-ink text-sm font-medium';
   const tagRemove =
@@ -339,7 +339,7 @@ export const ProfileView: React.FC = () => {
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Опитен инженер с фокус върху Agentic AI системи, LLM orchestration и Python..."
-            className="w-full bg-surface border border-line rounded px-3.5 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink resize-none leading-relaxed"
+            className="w-full bg-surface border border-muted/70 rounded px-3.5 py-2.5 text-base text-ink placeholder:text-muted focus:border-ink resize-none leading-relaxed"
           />
         </div>
 

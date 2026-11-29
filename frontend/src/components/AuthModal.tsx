@@ -254,7 +254,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="developer@example.com"
-                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
+                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
               />
             </div>
           </div>
@@ -272,7 +272,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
+                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
               />
             </div>
           </div>
@@ -291,7 +291,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
+                  className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
                 />
               </div>
             </div>

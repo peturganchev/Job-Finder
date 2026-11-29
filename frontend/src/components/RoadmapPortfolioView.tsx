@@ -620,7 +620,7 @@ export const RoadmapPortfolioView: React.FC = () => {
                         value={currentLink}
                         onChange={(e) => handleLinkChange(proj.id, e.target.value)}
                         placeholder="https://github.com/peturganchev/..."
-                        className="w-full bg-surface border border-line rounded pl-9 pr-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink"
+                        className="w-full bg-surface border border-muted/70 rounded pl-9 pr-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:border-ink"
                       />
                     </div>
                     {hasValidUrl ? (
