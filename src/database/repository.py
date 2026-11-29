@@ -415,14 +415,12 @@ def get_repository(user_id: Optional[str] = None, access_token: Optional[str] = 
     supabase_url = os.getenv("SUPABASE_URL")
     supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY")
     if supabase_url and supabase_key:
-        try:
-            from src.database.supabase_repo import SupabaseRepository
-            return SupabaseRepository(
-                supabase_url=supabase_url,
-                supabase_key=supabase_key,
-                user_id=user_id,
-                access_token=access_token
-            )
-        except Exception as e:
-            print(f"⚠️ Грешка при връзка със Supabase: {e}. Превключване към SQLite.")
+        # No SQLite fallback here: the local DB ignores user_id, so all users would share it.
+        from src.database.supabase_repo import SupabaseRepository
+        return SupabaseRepository(
+            supabase_url=supabase_url,
+            supabase_key=supabase_key,
+            user_id=user_id,
+            access_token=access_token
+        )
     return JobRepository()
