@@ -16,12 +16,18 @@ from src.database.models import Job, JobSource, ApplicationStatus
 
 def safe_job_url(href: str, base: str, host: str) -> Optional[str]:
     """Resolves href against base; returns it only if https/http on `host` or a subdomain."""
+    href = (href or "").strip()
+    if "\\" in href:  # browsers treat a backslash as "/", so they would open a different host
+        return None
     try:
-        parsed = urlparse(urljoin(base, (href or "").strip()))
+        parsed = urlparse(urljoin(base, href))
         h = (parsed.hostname or "").lower()
+        port = parsed.port
     except ValueError:
         return None
     if parsed.scheme not in ("http", "https") or not (h == host or h.endswith("." + host)):
+        return None
+    if parsed.username or parsed.password or port is not None:
         return None
     return parsed._replace(scheme="https").geturl()
 

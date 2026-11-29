@@ -53,3 +53,11 @@ def test_search_jobs_bg_sanitizes_keywords():
     f = captured["or"]
     assert "title.wfts.abc" in f and "C++ Разработчик" in f
     assert "(" not in f and ")" not in f and f.count(".wfts.") == 4
+
+
+def test_safe_job_url_rejects_browser_confusable_hosts():
+    from src.scrapers.dev_bg import safe_job_url
+
+    for href in ("https://evil.com\\@dev.bg/a", "https://user@dev.bg/a", "https://dev.bg:22/a"):
+        assert safe_job_url(href, "https://dev.bg/", "dev.bg") is None
+    assert safe_job_url("/company/jobads/1", "https://dev.bg/", "dev.bg") == "https://dev.bg/company/jobads/1"
