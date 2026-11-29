@@ -73,9 +73,10 @@ def list_jobs(
         ]
         return JobListResponse(jobs=job_responses, total=len(job_responses))
     except Exception as e:
+        print(f"⚠️ Error retrieving jobs: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error retrieving jobs: {str(e)}"
+            detail="Error retrieving jobs."
         )
 
 

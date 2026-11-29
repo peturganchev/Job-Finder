@@ -148,3 +148,35 @@ def test_settings_read_via_service_role_scoped_to_user(monkeypatch):
     assert res.status_code == 200
     assert res.json()["gemini_api_key_masked"] == "AIzaSy...1234"
     assert ("eq", ("user_id", TEST_USER["id"])) in calls
+
+
+def test_finished_tasks_evicted_and_logs_capped(monkeypatch):
+    search._update_task("old", status_str="completed")
+    search.TASK_REGISTRY["old"]["updated_at"] = "2000-01-01T00:00:00"
+    for i in range(search.MAX_TASK_LOGS + 50):
+        search._update_task("busy", log_msg=f"line {i}")
+    assert len(search.TASK_REGISTRY["busy"]["logs"]) == search.MAX_TASK_LOGS
+    monkeypatch.setattr(search, "execute_search_job", lambda **kwargs: None)
+    assert client.post("/api/search/start", json={}).status_code == 200
+    assert "old" not in search.TASK_REGISTRY
+
+
+def test_waitlist_approve_unknown_id_is_404(monkeypatch):
+    from src.api.routers import waitlist
+
+    class Q:
+        data = []
+
+        def __getattr__(self, name):
+            return lambda *a, **kw: self
+
+    class DB:
+        def table(self, name):
+            return Q()
+
+    monkeypatch.setattr(waitlist, "get_service_role_client", lambda: DB())
+    monkeypatch.setattr(waitlist, "ADMIN_EMAILS", [TEST_USER["email"]])
+    sent = []
+    monkeypatch.setattr(waitlist, "_send_approval_email", lambda *a: sent.append(a) or True)
+    res = client.post("/api/waitlist/approve", json={"id": "nope", "email": "victim@example.com"})
+    assert res.status_code == 404 and not sent

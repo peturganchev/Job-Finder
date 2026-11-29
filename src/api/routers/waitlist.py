@@ -189,7 +189,8 @@ def list_waitlist_requests(
         res = db.table("access_requests").select("*").order("created_at", desc=True).execute()
         return res.data or []
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error reading requests: {e}")
+        print(f"⚠️ Waitlist read failed: {e}")
+        raise HTTPException(status_code=500, detail="Error reading requests.")
 
 
 @router.post("/approve", response_model=WaitlistResponse, summary="Approve waitlist candidate")
@@ -214,28 +215,18 @@ def approve_request(
             detail="Access restricted to platform administrators."
         )
 
-    # 1. Update status to approved (without non-existent updated_at column)
+    # 1. Update status to approved; the invite goes only to the email stored on that row.
     try:
         update_res = db.table("access_requests").update({
             "status": "approved"
         }).eq("id", payload.id).execute()
-
-        # If email was not passed in payload, fetch from DB
-        target_email = payload.email
-        target_name = payload.full_name or ""
-        if (not target_email) and update_res.data:
-            target_email = update_res.data[0].get("email")
-            target_name = update_res.data[0].get("full_name") or target_name
-
-        if not target_email:
-            # Query row
-            row_res = db.table("access_requests").select("email, full_name").eq("id", payload.id).limit(1).execute()
-            if row_res.data:
-                target_email = row_res.data[0].get("email")
-                target_name = row_res.data[0].get("full_name") or target_name
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Database update failed: {e}")
+        print(f"⚠️ Waitlist approve failed: {e}")
+        raise HTTPException(status_code=500, detail="Database update failed.")
 
+    row = (update_res.data or [None])[0]
+    target_email = (row or {}).get("email")
+    target_name = (row or {}).get("full_name") or ""
     if not target_email:
         raise HTTPException(status_code=404, detail="Request not found or has no email")
 
@@ -283,7 +274,8 @@ def reject_request(
             email_sent=False
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Database update failed: {e}")
+        print(f"⚠️ Waitlist reject failed: {e}")
+        raise HTTPException(status_code=500, detail="Database update failed.")
 
 
 @router.get("/check/{email}", response_model=WhitelistCheckResponse, summary="Check if email is whitelisted for signup")
@@ -310,7 +302,7 @@ def check_whitelist(email: str):
         )
 
     try:
-        res = db.table("access_requests").select("status").eq("email", clean_email).limit(1).execute()
+        res = db.table("access_requests").select("status").eq("email", clean_email).execute()
         if not res.data:
             return WhitelistCheckResponse(
                 allowed=False,
@@ -318,7 +310,9 @@ def check_whitelist(email: str):
                 message="Този имейл не е намерен в списъка с чакащи. Моля, първо заявете достъп."
             )
 
-        st = res.data[0].get("status")
+        statuses = {r.get("status") for r in res.data}
+        # Duplicate requests: any approved row wins, then pending.
+        st = "approved" if "approved" in statuses else "pending" if "pending" in statuses else res.data[0].get("status")
         if st == "approved":
             return WhitelistCheckResponse(
                 allowed=True,

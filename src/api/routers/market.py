@@ -110,9 +110,10 @@ def get_market_report(
             generated_at=datetime.now().isoformat(),
         )
     except Exception as e:
+        print(f"⚠️ Failed to generate market report: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate market report: {str(e)}"
+            detail="Failed to generate market report."
         )
 
 

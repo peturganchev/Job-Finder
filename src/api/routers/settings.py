@@ -239,8 +239,9 @@ def verify_gemini_key(
             message=f"Успешна верификация! Достъпни са {len(final_list)} Gemini модела.",
         )
     except Exception as e:
-        err_msg = str(e)
-        if "API_KEY_INVALID" in err_msg or "400" in err_msg:
+        print(f"⚠️ Gemini key verification failed: {e}")
+        err_msg = "Ключът не можа да бъде проверен. Опитайте отново по-късно."
+        if "API_KEY_INVALID" in str(e) or "400" in str(e):
             err_msg = "Невалиден Google Gemini API ключ. Моля, проверете ключа в Google AI Studio."
         return GeminiVerifyResponse(
             valid=False,

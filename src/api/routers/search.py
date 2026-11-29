@@ -35,6 +35,18 @@ TASK_REGISTRY: Dict[str, Dict[str, Any]] = {}
 _START_LOCK = threading.Lock()
 # A task with no progress for this long no longer blocks new searches (e.g. a hung scraper).
 ACTIVE_TASK_STALE_SECONDS = 15 * 60
+# Finished tasks stay pollable this long, then leave memory (Supabase scrape_tasks keeps them).
+FINISHED_TASK_TTL_SECONDS = 60 * 60
+MAX_TASK_LOGS = 200
+
+
+def _evict_finished_tasks() -> None:
+    now = datetime.now()
+    for task_id, t in list(TASK_REGISTRY.items()):
+        if t.get("status") not in ("pending", "running") and (
+            now - datetime.fromisoformat(t["updated_at"])
+        ).total_seconds() > FINISHED_TASK_TTL_SECONDS:
+            TASK_REGISTRY.pop(task_id, None)
 
 
 def _has_active_task(user_id: str) -> bool:
@@ -80,6 +92,7 @@ def _update_task(
         task["progress"] = max(0, min(100, progress))
     if log_msg:
         task["logs"].append(f"[{datetime.now().strftime('%H:%M:%S')}] {log_msg}")
+        del task["logs"][:-MAX_TASK_LOGS]
     if jobs_found is not None:
         task["jobs_found"] = jobs_found
     if error is not None:
@@ -253,7 +266,8 @@ def _run_search_job(
             else:
                 _update_task(task_id, log_msg="   ℹ️ jobs.bg: Няма намерени позиции в каталога за тези ключови думи.", user_id=user_id, access_token=access_token)
         except Exception as e:
-            _update_task(task_id, log_msg=f"   ⚠️ Грешка при търсене в каталога на jobs.bg: {e}", user_id=user_id, access_token=access_token)
+            print(f"⚠️ jobs.bg catalog search failed ({task_id}): {e}")
+            _update_task(task_id, log_msg="   ⚠️ Грешка при търсене в каталога на jobs.bg.", user_id=user_id, access_token=access_token)
 
     step_increment = 60 / max(1, len(scrapers) if scrapers else 1)
     current_prog = 15.0
@@ -339,7 +353,8 @@ def _run_search_job(
                     )
 
             except Exception as scraper_err:
-                _update_task(task_id, log_msg=f"⚠️ Грешка при {scraper.name}: {scraper_err}", user_id=user_id, access_token=access_token)
+                print(f"⚠️ Scraper {scraper.name} failed ({task_id}): {scraper_err}")
+                _update_task(task_id, log_msg=f"⚠️ Грешка при {scraper.name}.", user_id=user_id, access_token=access_token)
 
             current_prog += step_increment
             _update_task(task_id, progress=int(current_prog), user_id=user_id, access_token=access_token)
@@ -380,7 +395,8 @@ def _run_search_job(
                         )
                         _update_task(task_id, log_msg=f"   📊 Мач {score}%: {j.title} @ {j.company}", user_id=user_id, access_token=access_token)
                 except Exception as ai_err:
-                    _update_task(task_id, log_msg=f"⚠️ Грешка при AI анализ: {ai_err}", user_id=user_id, access_token=access_token)
+                    print(f"⚠️ AI analysis failed ({task_id}): {ai_err}")
+                    _update_task(task_id, log_msg="⚠️ Грешка при AI анализ.", user_id=user_id, access_token=access_token)
 
         _update_task(
             task_id,
@@ -393,11 +409,12 @@ def _run_search_job(
         )
 
     except Exception as e:
+        print(f"⚠️ Search task {task_id} failed: {e}")
         _update_task(
             task_id,
             status_str="failed",
-            error=str(e),
-            log_msg=f"❌ Фатална грешка при търсенето: {e}",
+            error="Търсенето се провали поради вътрешна грешка.",
+            log_msg="❌ Фатална грешка при търсенето.",
             user_id=user_id,
             access_token=access_token,
         )
@@ -417,6 +434,7 @@ def start_search(
     access_token = user.get("access_token")
     task_id = str(uuid.uuid4())
     with _START_LOCK:
+        _evict_finished_tasks()
         # 409 (not 429): the frontend retries 429 as a cold start, which could start a second search.
         if _has_active_task(user_id):
             raise HTTPException(
