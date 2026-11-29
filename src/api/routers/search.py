@@ -108,6 +108,23 @@ def execute_search_job(
     user_id: Optional[str],
     access_token: Optional[str],
 ):
+    """Runs the search and guarantees the task ends in a terminal state (it gates new searches)."""
+    try:
+        _run_search_job(task_id, request, user_id, access_token)
+    except Exception as e:
+        print(f"⚠️ Search task {task_id} crashed: {e}")
+        _update_task(task_id, status_str="failed", error="Търсенето прекъсна поради вътрешна грешка.", user_id=user_id, access_token=access_token)
+    finally:
+        if TASK_REGISTRY.get(task_id, {}).get("status") in ("pending", "running"):
+            _update_task(task_id, status_str="failed", error="Търсенето приключи неочаквано.", user_id=user_id, access_token=access_token)
+
+
+def _run_search_job(
+    task_id: str,
+    request: SearchRequest,
+    user_id: Optional[str],
+    access_token: Optional[str],
+):
     """
     Background worker that runs the multi-portal scraper pipeline.
     """
@@ -132,7 +149,7 @@ def execute_search_job(
         cnt = repo.delete_all_jobs(only_new=True)
         _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} позиции със статус 'нови'.", user_id=user_id, access_token=access_token)
 
-    keywords = request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"]
+    keywords = (request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"])[:20]
     max_jobs = request.max_jobs or user_max_jobs or 15
 
     if request.sources and "all" not in request.sources:
@@ -379,9 +396,17 @@ def start_search(
     Starts an autonomous scraping session in the background.
     Returns task_id for tracking progress and live logs.
     """
-    task_id = str(uuid.uuid4())
     user_id = user["id"]
     access_token = user.get("access_token")
+    if any(
+        t.get("user_id") == user_id and t.get("status") in ("pending", "running")
+        for t in TASK_REGISTRY.values()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Вече има активно търсене. Изчакайте го да приключи.",
+        )
+    task_id = str(uuid.uuid4())
 
     _update_task(
         task_id=task_id,

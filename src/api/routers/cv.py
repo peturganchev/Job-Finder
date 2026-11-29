@@ -20,30 +20,31 @@ from src.intelligence.cv_parser import CVAIExtractor
 router = APIRouter()
 
 
+MAX_CV_BYTES = 5 * 1024 * 1024
+MAX_CV_PAGES = 20
+MAX_CV_TEXT_CHARS = 50_000
+
+
 def _extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
-    """Extracts text from PDF bytes using pypdf or PyPDF2."""
-    extracted_text = []
+    """Extracts text from a size- and page-capped PDF using pypdf."""
+    import pypdf
+
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файлът не е валиден PDF.")
     try:
-        import pypdf
         reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                extracted_text.append(t)
-    except Exception:
-        try:
-            import PyPDF2
-            reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
-            for page in reader.pages:
-                t = page.extract_text()
-                if t:
-                    extracted_text.append(t)
-        except Exception as e:
+        if len(reader.pages) > MAX_CV_PAGES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Could not read PDF file: {e}"
+                detail=f"PDF файлът е твърде дълъг (над {MAX_CV_PAGES} страници).",
             )
-    return "\n".join(extracted_text).strip()
+        extracted_text = [t for page in reader.pages if (t := page.extract_text())]
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"⚠️ PDF parse error: {e}")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PDF файлът не може да бъде прочетен.")
+    return "\n".join(extracted_text).strip()[:MAX_CV_TEXT_CHARS]
 
 
 def _heuristic_cv_extract(text: str) -> Dict[str, Any]:
@@ -94,7 +95,12 @@ async def parse_cv(
     """
     raw_text = ""
     if file:
-        content = await file.read()
+        content = await file.read(MAX_CV_BYTES + 1)
+        if len(content) > MAX_CV_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Файлът е по-голям от 5 MB.",
+            )
         if not content:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -102,7 +108,7 @@ async def parse_cv(
             )
         raw_text = _extract_text_from_pdf_bytes(content)
     elif text:
-        raw_text = text.strip()
+        raw_text = text.strip()[:MAX_CV_TEXT_CHARS]
 
     if not raw_text:
         raise HTTPException(

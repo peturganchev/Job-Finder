@@ -2,7 +2,7 @@
 Pydantic v2 schemas for Job-Finder v2 REST API.
 Defines strict request and response schemas for all endpoints.
 """
-from typing import Optional, List, Dict, Any, Union
+from typing import Annotated, Optional, List, Dict, Any, Union
 from datetime import datetime
 from pydantic import BaseModel, Field
 
@@ -54,8 +54,9 @@ class JobAIAnalysisUpdate(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    keywords: Optional[List[str]] = Field(
+    keywords: Optional[List[Annotated[str, Field(max_length=80)]]] = Field(
         default=None,
+        max_length=20,
         description="List of job keywords to search for. If omitted, uses default settings."
     )
     sources: Optional[List[str]] = Field(
@@ -127,7 +128,7 @@ class CVParseResponse(BaseModel):
 
 
 class CVTextParseRequest(BaseModel):
-    text: str = Field(..., description="Raw CV plain text to parse")
+    text: str = Field(..., max_length=50_000, description="Raw CV plain text to parse")
 
 
 class MarketSkillItem(BaseModel):
