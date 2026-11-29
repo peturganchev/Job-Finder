@@ -563,7 +563,7 @@ def debug_jobs_bg(
     Direct HTTP diagnostic request to jobs.bg from the hosting server (Render).
     Restricted to platform administrator.
     """
-    if (user.get("email") or "").lower() != "peturganchev93@gmail.com":
+    if user.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to platform administrators."

@@ -291,7 +291,7 @@ const readInitialLocalState = () => {
 
 export const RoadmapPortfolioView: React.FC = () => {
   const { user } = useAuth();
-  const isOwner = user?.email?.toLowerCase().trim() === 'peturganchev93@gmail.com';
+  const isOwner = user?.app_metadata?.role === 'admin';
   const userId = user?.id;
 
   const [initialState] = useState(readInitialLocalState);

@@ -77,6 +77,8 @@ async def get_current_user_optional(
                     return {
                         "id": str(u.id),
                         "email": getattr(u, "email", None),
+                        # app_metadata is server-controlled (users cannot edit it), unlike email.
+                        "role": (getattr(u, "app_metadata", None) or {}).get("role"),
                         "access_token": access_token
                     }
             except Exception as e:

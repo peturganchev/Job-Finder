@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Dict, Any, List
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 
+from src.api.rate_limit import rate_limit
 from src.api.schemas import (
     MarketStatsResponse,
     MarketSkillItem,
@@ -92,7 +93,7 @@ def get_market_stats(
     )
 
 
-@router.get("/report", response_model=MarketReportResponse, summary="Generate full AI market insight report")
+@router.get("/report", response_model=MarketReportResponse, summary="Generate full AI market insight report", dependencies=[Depends(rate_limit("market_report", 5, 3600))])
 def get_market_report(
     limit: int = Query(40, ge=5, le=100, description="Number of positions to analyze"),
     repo = Depends(get_repo),

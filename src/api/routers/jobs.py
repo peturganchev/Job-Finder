@@ -5,6 +5,7 @@ Handles listing, filtering, status updates, AI analysis updates, and job managem
 from typing import Optional, List, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from src.api.rate_limit import rate_limit
 from src.api.schemas import (
     JobResponse,
     JobListResponse,
@@ -173,7 +174,7 @@ def update_job_ai_analysis(
     )
 
 
-@router.post("/cover-letter", response_model=CoverLetterResponse, summary="Generate tailored cover letter")
+@router.post("/cover-letter", response_model=CoverLetterResponse, summary="Generate tailored cover letter", dependencies=[Depends(rate_limit("cover_letter", 30, 3600))])
 def generate_cover_letter(
     payload: CoverLetterRequest,
     repo = Depends(get_repo),

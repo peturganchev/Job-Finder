@@ -68,7 +68,9 @@ export async function fetchWithColdStartRetry(
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const res = await fetch(url, options);
-      if ([429, 502, 503, 504].includes(res.status) && attempt < maxRetries) {
+      // A real rate limit (X-Rate-Limited) is not a cold start: return it instead of retrying.
+      const rateLimited = res.status === 429 && res.headers.get('X-Rate-Limited') === '1';
+      if (!rateLimited && [429, 502, 503, 504].includes(res.status) && attempt < maxRetries) {
         const delay = res.status === 429
           ? Math.min(3500 * Math.pow(1.3, attempt), 8000)
           : Math.min(initialDelayMs * Math.pow(1.25, attempt), 5000);
@@ -641,6 +643,9 @@ export async function apiCheckWaitlist(email: string): Promise<WhitelistCheckRes
   const url = `${API_BASE_URL}/api/waitlist/check/${encodeURIComponent(email)}`;
   try {
     const res = await fetchWithColdStartRetry(url, { headers: getHeaders() }, 4, 1500);
+    if (res.status === 429) {
+      return { allowed: false, status: 'rate_limited', message: 'Твърде много опити. Опитайте отново след няколко минути.' };
+    }
     if (!res.ok) {
       return { allowed: true, status: 'approved', message: 'Проверката премина успешно.' };
     }

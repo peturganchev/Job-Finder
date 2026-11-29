@@ -2,10 +2,13 @@
 Settings router for Job-Finder v2.
 Manages user settings, Gemini API key validation, model selection, blacklists, and roadmap progress.
 """
+import hashlib
 import os
+import time
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from src.api.rate_limit import rate_limit
 from src.api.schemas import (
     SettingsResponse,
     SettingsUpdateRequest,
@@ -20,6 +23,25 @@ from src.api.dependencies import (
 from src.intelligence.gemini_analyzer import get_available_gemini_models
 
 router = APIRouter()
+
+# Model lists per key, so GET /api/settings doesn't call Google on every request.
+_MODELS_TTL_SECONDS = 3600
+_models_cache: Dict[str, Any] = {}
+
+
+def _cached_models(api_key: Optional[str]):
+    if not api_key:
+        return get_available_gemini_models(None)
+    digest = hashlib.sha256(api_key.encode()).hexdigest()
+    hit = _models_cache.get(digest)
+    if hit and time.monotonic() - hit[0] < _MODELS_TTL_SECONDS:
+        return hit[1]
+    models = get_available_gemini_models(api_key)
+    if models != get_available_gemini_models(None):  # don't pin the fallback list after a Google error
+        if len(_models_cache) > 1000:
+            _models_cache.clear()
+        _models_cache[digest] = (time.monotonic(), models)
+    return models
 
 
 def _mask_key(key: Optional[str]) -> Optional[str]:
@@ -49,7 +71,7 @@ def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
 
     raw_api_key = db_settings.get("gemini_api_key")
     gemini_model = db_settings.get("gemini_model") or "gemini-3.5-flash"
-    available_models = get_available_gemini_models(raw_api_key)
+    available_models = _cached_models(raw_api_key)
 
     blacklist_title = db_settings.get("blacklist_titles") or []
     blacklist_companies = db_settings.get("blacklist_companies") or []
@@ -200,7 +222,7 @@ def update_settings(
     )
 
 
-@router.post("/verify-gemini", response_model=GeminiVerifyResponse, summary="Verify Google Gemini API Key")
+@router.post("/verify-gemini", response_model=GeminiVerifyResponse, summary="Verify Google Gemini API Key", dependencies=[Depends(rate_limit("verify_gemini", 10, 600))])
 def verify_gemini_key(
     req: GeminiVerifyRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),

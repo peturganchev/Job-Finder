@@ -36,7 +36,8 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
 
       setSubmitted(true);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Възникна грешка при изпращане на заявката.';
+      // Supabase errors are plain objects with a message (e.g. the duplicate-email guard, migration 009).
+      const msg = (err as { message?: string } | null)?.message || 'Възникна грешка при изпращане на заявката.';
       setErrorMsg(msg);
     } finally {
       setLoading(false);

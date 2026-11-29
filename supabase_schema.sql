@@ -242,21 +242,48 @@ CREATE POLICY "Allow public insert on access_requests"
     TO anon, authenticated
     WITH CHECK (status = 'pending');
 
+-- Admin = app_metadata.role 'admin' (migration 010)
 CREATE POLICY "Allow admin read access_requests"
     ON public.access_requests FOR SELECT
     TO authenticated
-    USING ((auth.jwt() ->> 'email') = 'peturganchev93@gmail.com');
+    USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 CREATE POLICY "Allow admin update access_requests"
     ON public.access_requests FOR UPDATE
     TO authenticated
-    USING ((auth.jwt() ->> 'email') = 'peturganchev93@gmail.com')
-    WITH CHECK ((auth.jwt() ->> 'email') = 'peturganchev93@gmail.com');
+    USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin')
+    WITH CHECK ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 CREATE POLICY "Allow admin delete access_requests"
     ON public.access_requests FOR DELETE
     TO authenticated
-    USING ((auth.jwt() ->> 'email') = 'peturganchev93@gmail.com');
+    USING ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
+-- Waitlist spam guard (migration 009)
+ALTER TABLE public.access_requests DROP CONSTRAINT IF EXISTS access_requests_lengths;
+
+ALTER TABLE public.access_requests
+    ADD CONSTRAINT access_requests_lengths CHECK (
+        length(email) <= 254 AND length(full_name) <= 120 AND coalesce(length(notes), 0) <= 1000
+    );
+
+CREATE OR REPLACE FUNCTION public.guard_access_request()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.email := lower(trim(NEW.email));
+    IF EXISTS (SELECT 1 FROM public.access_requests WHERE lower(email) = NEW.email) THEN
+        RAISE EXCEPTION 'Вече има заявка за този имейл.' USING ERRCODE = '23505';
+    END IF;
+    IF (SELECT count(*) FROM public.access_requests WHERE created_at > now() - interval '1 hour') >= 30 THEN
+        RAISE EXCEPTION 'Твърде много заявки в момента. Опитайте по-късно.' USING ERRCODE = '54000';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS access_requests_guard ON public.access_requests;
+CREATE TRIGGER access_requests_guard
+    BEFORE INSERT ON public.access_requests
+    FOR EACH ROW EXECUTE FUNCTION public.guard_access_request();
 
 CREATE OR REPLACE FUNCTION public.enforce_waitlist_approval()
 RETURNS TRIGGER AS $$

@@ -14,22 +14,27 @@ from src.api.routers import jobs, search, cv, market, settings, waitlist
 # Largest body any endpoint accepts: the 5 MB CV PDF plus multipart overhead.
 MAX_REQUEST_BYTES = 6 * 1024 * 1024
 
+# Render sets RENDER=true; production hides the API docs and drops localhost CORS origins.
+IS_PRODUCTION = bool(os.getenv("RENDER"))
+
 app = FastAPI(
     title="Job-Finder Market Intelligence API",
     description="Autonomous AI/ML job search, matching, and intelligence platform for Bulgaria & Remote",
     version="2.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
 
 # CORS Configuration for React Frontend
-origins = [
-    "https://job-finder.archevyn.dev",
-    "http://localhost:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:3000",
-]
+origins = ["https://job-finder.archevyn.dev"]
+if not IS_PRODUCTION:
+    origins += [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:3000",
+    ]
 frontend_origin = os.getenv("FRONTEND_ORIGIN")
 if frontend_origin:
     origins.append(frontend_origin.strip())
@@ -71,6 +76,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Rate-Limited", "Retry-After"],
 )
 
 
@@ -79,7 +85,7 @@ def root_index():
     return {
         "name": "Job-Finder Market Intelligence API",
         "version": "2.0.0",
-        "docs": "/docs",
+        "docs": None if IS_PRODUCTION else "/docs",
         "status": "active",
         "timestamp": datetime.now().isoformat()
     }

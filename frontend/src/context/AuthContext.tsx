@@ -53,11 +53,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await supabase.auth.signOut();
   };
 
-  // Determine if user has administrative capabilities (strictly peturganchev93@gmail.com)
-  const ADMIN_EMAILS = ['peturganchev93@gmail.com'];
-  const isWaitlistAdmin = Boolean(
-    user && user.email && ADMIN_EMAILS.includes(user.email.toLowerCase().trim())
-  );
+  // Admin = app_metadata.role 'admin' (server-controlled, set by migration 010). UI only; the API checks it too.
+  const isWaitlistAdmin = user?.app_metadata?.role === 'admin';
 
   return (
     <AuthContext.Provider

@@ -13,11 +13,11 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr
 
+from src.api.rate_limit import rate_limit
 from src.api.dependencies import get_current_user_required, get_supabase_client, get_service_role_client
 
 router = APIRouter()
 
-ADMIN_EMAILS = ["peturganchev93@gmail.com"]
 
 
 class WaitlistActionRequest(BaseModel):
@@ -178,8 +178,7 @@ def list_waitlist_requests(
     if not db:
         raise HTTPException(status_code=500, detail="Database not configured")
 
-    user_email = (user.get("email") or "").lower()
-    if user_email not in ADMIN_EMAILS:
+    if user.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to platform administrators."
@@ -208,8 +207,7 @@ def approve_request(
     if not db:
         raise HTTPException(status_code=500, detail="Database not configured")
 
-    user_email = (user.get("email") or "").lower()
-    if user_email not in ADMIN_EMAILS:
+    if user.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to platform administrators."
@@ -256,8 +254,7 @@ def reject_request(
     if not db:
         raise HTTPException(status_code=500, detail="Database not configured")
 
-    user_email = (user.get("email") or "").lower()
-    if user_email not in ADMIN_EMAILS:
+    if user.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to platform administrators."
@@ -278,20 +275,17 @@ def reject_request(
         raise HTTPException(status_code=500, detail="Database update failed.")
 
 
-@router.get("/check/{email}", response_model=WhitelistCheckResponse, summary="Check if email is whitelisted for signup")
+@router.get(
+    "/check/{email}",
+    response_model=WhitelistCheckResponse,
+    summary="Check if email is whitelisted for signup",
+    dependencies=[Depends(rate_limit("waitlist_check", 10, 600))],
+)
 def check_whitelist(email: str):
     """
     Public check before registration to verify that the user was approved in the waitlist.
     """
     clean_email = email.strip().lower()
-
-    # Admin is always allowed
-    if clean_email in ADMIN_EMAILS:
-        return WhitelistCheckResponse(
-            allowed=True,
-            status="approved",
-            message="Администраторски акаунт."
-        )
 
     db = get_service_role_client() or get_supabase_client()
     if not db:

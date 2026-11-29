@@ -8,6 +8,7 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from src.api.rate_limit import rate_limit
 from src.api.schemas import (
     CVParseResponse,
     CVTextParseRequest,
@@ -82,7 +83,7 @@ def _heuristic_cv_extract(text: str) -> Dict[str, Any]:
     }
 
 
-@router.post("/parse", response_model=CVParseResponse, summary="Parse CV from PDF file or text")
+@router.post("/parse", response_model=CVParseResponse, summary="Parse CV from PDF file or text", dependencies=[Depends(rate_limit("cv_parse", 10, 3600))])
 async def parse_cv(
     file: Optional[UploadFile] = File(None, description="Uploaded CV in PDF format"),
     text: Optional[str] = Form(None, description="Optional raw text input"),
@@ -142,7 +143,7 @@ async def parse_cv(
     )
 
 
-@router.post("/parse-text", response_model=CVParseResponse, summary="Parse CV from JSON text body")
+@router.post("/parse-text", response_model=CVParseResponse, summary="Parse CV from JSON text body", dependencies=[Depends(rate_limit("cv_parse", 10, 3600))])
 def parse_cv_json(
     body: CVTextParseRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
@@ -182,7 +183,7 @@ def parse_cv_json(
     )
 
 
-@router.post("/cover-letter", response_model=CoverLetterResponse, summary="Generate customized cover letter")
+@router.post("/cover-letter", response_model=CoverLetterResponse, summary="Generate customized cover letter", dependencies=[Depends(rate_limit("cover_letter", 30, 3600))])
 def generate_cover_letter(
     payload: CoverLetterRequest,
     repo = Depends(get_repo),

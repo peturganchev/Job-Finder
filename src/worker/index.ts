@@ -34,9 +34,12 @@ export default {
       const targetUrl = new URL(url.pathname + url.search, cleanBase);
 
       // Клониране и препращане на заявката към бекенда (Reverse Proxy)
+      // X-Client-IP lets the backend rate-limit per visitor; always overwritten so clients can't set it.
+      const headers = new Headers(request.headers);
+      headers.set('X-Client-IP', request.headers.get('CF-Connecting-IP') || '');
       const forwardRequest = new Request(targetUrl.toString(), {
         method: request.method,
-        headers: request.headers,
+        headers,
         body: request.body,
         redirect: 'follow',
       });

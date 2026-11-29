@@ -175,8 +175,28 @@ def test_waitlist_approve_unknown_id_is_404(monkeypatch):
             return Q()
 
     monkeypatch.setattr(waitlist, "get_service_role_client", lambda: DB())
-    monkeypatch.setattr(waitlist, "ADMIN_EMAILS", [TEST_USER["email"]])
+    app.dependency_overrides[get_current_user_required] = lambda: {**TEST_USER, "role": "admin"}
     sent = []
     monkeypatch.setattr(waitlist, "_send_approval_email", lambda *a: sent.append(a) or True)
     res = client.post("/api/waitlist/approve", json={"id": "nope", "email": "victim@example.com"})
     assert res.status_code == 404 and not sent
+
+
+def test_rate_limit_returns_429_marked_for_frontend():
+    from src.api import rate_limit as rl
+
+    rl._HITS.clear()
+    codes = [client.get("/api/waitlist/check/a@example.com").status_code for _ in range(11)]
+    assert codes[-1] == 429 and 429 not in codes[:10]
+    res = client.get("/api/waitlist/check/a@example.com")
+    assert res.headers.get("x-rate-limited") == "1" and res.headers.get("retry-after")
+    rl._HITS.clear()
+
+
+def test_waitlist_admin_requires_role_not_email(monkeypatch):
+    from src.api.routers import waitlist
+
+    monkeypatch.setattr(waitlist, "get_service_role_client", lambda: object())
+    app.dependency_overrides[get_current_user_required] = lambda: {**TEST_USER, "email": "peturganchev93@gmail.com"}
+    assert client.post("/api/waitlist/approve", json={"id": "x"}).status_code == 403
+    assert client.get("/api/waitlist/requests").status_code == 403
