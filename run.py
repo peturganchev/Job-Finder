@@ -44,6 +44,8 @@ from src.scrapers.linkedin import LinkedInScraper
 from src.scrapers.himalayas import HimalayasScraper
 from src.scrapers.euremotejobs import EURemoteJobsScraper
 from src.scrapers.hackernews import HackerNewsScraper
+from src.scrapers.remoteok import RemoteOKScraper
+from src.scrapers.weworkremotely import WeWorkRemotelyScraper
 from src.intelligence.gemini_analyzer import GeminiJobAnalyzer
 from src.intelligence.market_insights import MarketInsightsGenerator
 from src.notifiers.discord import DiscordNotifier
@@ -262,7 +264,7 @@ def cmd_search(
     browser_mgr = BrowserManager(headless=headless)
 
     playwright, context, page = None, None, None
-    if "jobs.bg" in active_sources or "himalayas" in active_sources:
+    if "jobs.bg" in active_sources:
         try:
             playwright, context, page = browser_mgr.launch_session(headless=headless)
         except Exception as e:
@@ -279,8 +281,12 @@ def cmd_search(
         scrapers.append(EURemoteJobsScraper(page))
     if "hackernews" in active_sources:
         scrapers.append(HackerNewsScraper(page))
-    if "himalayas" in active_sources and page is not None:
+    if "himalayas" in active_sources:
         scrapers.append(HimalayasScraper(page))
+    if "remoteok" in active_sources:
+        scrapers.append(RemoteOKScraper(page))
+    if "weworkremotely" in active_sources:
+        scrapers.append(WeWorkRemotelyScraper(page))
 
     new_jobs_to_analyze = []
     new_jobs_added = 0

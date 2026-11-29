@@ -27,6 +27,9 @@ from src.scrapers.dev_bg import DevBgScraper
 from src.scrapers.linkedin import LinkedInScraper
 from src.scrapers.euremotejobs import EURemoteJobsScraper
 from src.scrapers.hackernews import HackerNewsScraper
+from src.scrapers.himalayas import HimalayasScraper
+from src.scrapers.remoteok import RemoteOKScraper
+from src.scrapers.weworkremotely import WeWorkRemotelyScraper
 
 router = APIRouter()
 
@@ -59,7 +62,7 @@ def _has_active_task(user_id: str) -> bool:
     )
 
 
-DEFAULT_SEARCH_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews"]
+DEFAULT_SEARCH_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews", "himalayas", "remoteok", "weworkremotely"]
 
 
 def _update_task(
@@ -191,17 +194,15 @@ def _run_search_job(
     elif request.sources and "all" in request.sources:
         active_sources = list(DEFAULT_SEARCH_SOURCES)
     elif isinstance(user_sources, dict):
-        active_sources = [k for k, v in user_sources.items() if v and k != "himalayas"]
+        active_sources = [k for k, v in user_sources.items() if v]
     elif isinstance(user_sources, list):
-        active_sources = [s for s in user_sources if s != "himalayas"]
+        active_sources = list(user_sources)
     else:
         active_sources = list(DEFAULT_SEARCH_SOURCES)
 
     normalized_sources = set()
     for s in active_sources:
         s_clean = str(s).strip().lower()
-        if s_clean == "himalayas":
-            continue
         normalized_sources.add(s_clean)
         normalized_sources.add(s_clean.replace(".", "_"))
         normalized_sources.add(s_clean.replace("_", "."))
@@ -224,6 +225,12 @@ def _run_search_job(
         scrapers.append(EURemoteJobsScraper(page))
     if "hackernews" in normalized_sources or "hacker_news" in normalized_sources:
         scrapers.append(HackerNewsScraper(page))
+    if "himalayas" in normalized_sources:
+        scrapers.append(HimalayasScraper(page))
+    if "remoteok" in normalized_sources:
+        scrapers.append(RemoteOKScraper(page))
+    if "weworkremotely" in normalized_sources:
+        scrapers.append(WeWorkRemotelyScraper(page))
 
     for scraper in scrapers:
         if user_blacklist_titles:

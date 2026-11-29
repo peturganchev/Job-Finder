@@ -1,129 +1,106 @@
-import time
-import random
-from typing import List
-from urllib.parse import quote
-from bs4 import BeautifulSoup
-from src.scrapers.base_scraper import BaseScraper
-from src.database.models import Job, JobSource, ApplicationStatus
+import os
+from datetime import datetime, timezone
+from typing import List, Optional
 
-try:
-    from seleniumbase import SB
-except ImportError:
-    SB = None
+import httpx
+from bs4 import BeautifulSoup
+
+from src.database.models import ApplicationStatus, Job, JobSource
+from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.dev_bg import safe_job_url
+
+API_URL = "https://himalayas.app/jobs/api/search"
+MAX_PAGES = 3
+
+
+def _num(n) -> str:
+    return f"{int(n):,}".replace(",", " ")
+
+
+def _fmt_salary(job: dict) -> Optional[str]:
+    lo, hi = job.get("minSalary"), job.get("maxSalary")
+    if not lo and not hi:
+        return None
+    amount = f"{_num(lo)}–{_num(hi)}" if lo and hi else _num(lo or hi)
+    cur = job.get("currency") or ""
+    period = job.get("salaryPeriod") or ""
+    return " ".join(p for p in (amount, cur) if p) + (f" / {period}" if period else "")
+
+
+def _fmt_date(value) -> Optional[str]:
+    try:
+        return datetime.fromtimestamp(int(value), tz=timezone.utc).date().isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
 
 class HimalayasScraper(BaseScraper):
     def __init__(self, page=None):
-        # We don't need Playwright's page anymore, we will use SeleniumBase
         super().__init__(page, name="himalayas")
+        headers = {"User-Agent": "Job-Finder/2.0 (+https://job-finder.archevyn.dev)"}
+        key = os.getenv("HIMALAYAS_API_KEY")
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
+        self.client = httpx.Client(timeout=15.0, headers=headers)
+
+    def _to_job(self, item: dict, kw: str) -> Optional[Job]:
+        url = safe_job_url(item.get("applicationLink") or item.get("guid") or "", "https://himalayas.app/", "himalayas.app")
+        title = (item.get("title") or "").strip()
+        if not url or not title:
+            return None
+        company = (item.get("companyName") or "").strip() or "Неизвестна"
+        restrictions = [str(r) for r in (item.get("locationRestrictions") or [])]
+        if not restrictions:
+            location = "Remote · Worldwide"
+        elif len(restrictions) <= 3:
+            location = "Remote · " + ", ".join(restrictions)
+        else:  # results are already filtered to jobs open to Bulgaria
+            location = f"Remote · Bulgaria + още {len(restrictions) - 1} държави"
+        description = BeautifulSoup(item.get("description") or "", "html.parser").get_text("\n", strip=True)[:20000]
+        return Job(
+            job_id=url.rstrip("/").split("/")[-1],
+            title=title,
+            company=company,
+            location=location,
+            url=url,
+            salary=_fmt_salary(item),
+            posted_date=_fmt_date(item.get("pubDate")),
+            description=description,
+            source=JobSource.HIMALAYAS,
+            status=ApplicationStatus.NEW,
+            search_keyword=kw,
+        )
 
     def search(self, keywords: List[str], max_jobs: int = 25) -> List[Job]:
-        if not SB:
-            print("⚠️ [Himalayas] SeleniumBase не е инсталиран!")
-            return []
-
         found_jobs: List[Job] = []
         seen_urls = set()
 
-        try:
-            with SB(uc=True, headless=True) as sb:
-                for kw in keywords:
+        for kw in keywords:
+            if len(found_jobs) >= max_jobs:
+                break
+            self.set_search_context([kw])
+            print(f"🔍 [Himalayas] Търсене за '{kw}'")
+            try:
+                for page_no in range(1, MAX_PAGES + 1):
                     if len(found_jobs) >= max_jobs:
                         break
-                        
-                    self.set_search_context([kw])
-                    search_url = f"https://himalayas.app/jobs?keyword={quote(kw)}"
-                    print(f"🔍 [Himalayas] Търсене за '{kw}': {search_url}")
-                    
-                    try:
-                        # UC Open with reconnect handles Cloudflare bypass automatically
-                        sb.uc_open_with_reconnect(search_url, 4)
-                        time.sleep(random.uniform(2, 4))
-                        
-                        # Scroll to load dynamic jobs
-                        sb.execute_script("window.scrollBy(0, 800);")
-                        time.sleep(1)
-                        sb.execute_script("window.scrollBy(0, 800);")
-                        time.sleep(1)
-                        sb.execute_script("window.scrollBy(0, 800);")
-                        time.sleep(1)
-                        
-                        html = sb.get_page_source()
-                        soup = BeautifulSoup(html, "html.parser")
-                        job_items = soup.select("article")
-                        
-                        for item in job_items:
-                            if len(found_jobs) >= max_jobs:
-                                break
-                                
-                            # The title is an <a> tag with classes text-xl font-medium text-gray-900
-                            title_elem = item.find("a", class_="text-xl")
-                            if not title_elem:
-                                continue
-                                
-                            title = title_elem.get_text(strip=True)
-                            url = title_elem["href"]
-                            if url.startswith("/"):
-                                url = f"https://himalayas.app{url}"
-                                
-                            if not url or url in seen_urls:
-                                continue
-                                
-                            # find company - usually an <a> tag pointing to /companies/...
-                            company_elem = item.select_one("a[href^='/companies/']")
-                            company = company_elem.get_text(strip=True) if company_elem else "Неизвестна"
-                            
-                            # Clean up company if it's the logo
-                            if not company and company_elem:
-                                img = company_elem.find("img")
-                                if img:
-                                    company = img.get("alt", "").replace(" logo", "")
-                                    
-                            if self.is_blacklisted(title, company):
-                                continue
-                                
-                            seen_urls.add(url)
-                            
-                            # Extract location or tags
-                            location = "Remote"
-                            tags = item.select("button, .inline-flex")
-                            for t in tags:
-                                txt = t.get_text(strip=True).lower()
-                                if "time zone" in txt or "region" in txt:
-                                    location += f" ({t.get_text(strip=True)})"
-                            
-                            job = Job(
-                                job_id=url.split("/")[-1],
-                                title=title,
-                                company=company,
-                                location=location,
-                                url=url,
-                                source=JobSource.HIMALAYAS,
-                                status=ApplicationStatus.NEW,
-                                search_keyword=kw
-                            )
-                            found_jobs.append(job)
-                            
-                    except Exception as e:
-                        print(f"⚠️ [Himalayas] Грешка при ключова дума '{kw}': {e}")
-        except Exception as e:
-            print(f"⚠️ [Himalayas] Критична грешка при инициализация на SeleniumBase: {e}")
+                    resp = self.client.get(API_URL, params={"q": kw, "country": "BG", "page": page_no})
+                    resp.raise_for_status()
+                    items = resp.json().get("jobs") or []
+                    if not items:
+                        break
+                    for item in items:
+                        if len(found_jobs) >= max_jobs:
+                            break
+                        job = self._to_job(item, kw)
+                        if not job or job.url in seen_urls or self.is_blacklisted(job.title, job.company):
+                            continue
+                        seen_urls.add(job.url)
+                        found_jobs.append(job)
+            except Exception as e:
+                print(f"⚠️ [Himalayas] Грешка за '{kw}': {e}")
 
         return found_jobs
 
     def extract_job_details(self, job_url: str) -> dict:
-        if not SB:
-            return {}
-            
-        try:
-            with SB(uc=True, headless=True) as sb:
-                sb.uc_open_with_reconnect(job_url, 4)
-                time.sleep(random.uniform(1.5, 2.5))
-                html = sb.get_page_source()
-                soup = BeautifulSoup(html, "html.parser")
-                
-                desc_elem = soup.select_one(".prose")
-                description = desc_elem.get_text(separator="\n", strip=True) if desc_elem else ""
-                
-                return {"description": description}
-        except Exception:
-            return {}
+        return {}
