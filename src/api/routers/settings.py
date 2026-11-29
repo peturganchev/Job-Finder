@@ -200,7 +200,7 @@ def update_settings(
 
     if not saved:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Настройките не бяха запазени. Опитайте отново.",
         )
 

@@ -261,7 +261,7 @@ def test_settings_flow():
         "max_jobs_per_source": 25,
     })
     # Offline (no Supabase) nothing can be persisted, so the API must not claim success.
-    assert update_res.status_code == 503
+    assert update_res.status_code == 500
     print("✅ POST /api/settings correctly reports that nothing was saved offline")
 
     # 3. POST /api/settings/verify-gemini

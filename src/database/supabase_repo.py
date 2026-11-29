@@ -31,7 +31,7 @@ class SupabaseRepository:
         # so catalog writes go through a service-role client that never carries the user JWT.
         service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
         self.catalog_client: Client = (
-            create_client(self.url, service_key) if service_key and self.access_token else self.client
+            create_client(self.url, service_key or self.key) if self.access_token else self.client
         )
         if self.access_token:
             try:

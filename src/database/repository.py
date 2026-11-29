@@ -413,7 +413,7 @@ def get_repository(user_id: Optional[str] = None, access_token: Optional[str] = 
     В противен случай работи с локален SQLite (JobRepository).
     """
     supabase_url = os.getenv("SUPABASE_URL")
-    supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY")
+    supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_KEY") or os.getenv("SUPABASE_ANON_KEY")
     if supabase_url and supabase_key:
         # No SQLite fallback here: the local DB ignores user_id, so all users would share it.
         from src.database.supabase_repo import SupabaseRepository

@@ -2,12 +2,14 @@
 Search and Scraping router for Job-Finder v2.
 Manages asynchronous scraping tasks, live progress tracking, and log streaming.
 """
+import threading
 import uuid
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from src.api.schemas import (
+    cap_keywords,
     SearchRequest,
     SearchTaskStatusResponse,
     SearchTaskListResponse,
@@ -28,6 +30,19 @@ router = APIRouter()
 
 # In-memory storage for active search tasks
 TASK_REGISTRY: Dict[str, Dict[str, Any]] = {}
+_START_LOCK = threading.Lock()
+# A task with no progress for this long no longer blocks new searches (e.g. a hung scraper).
+ACTIVE_TASK_STALE_SECONDS = 15 * 60
+
+
+def _has_active_task(user_id: str) -> bool:
+    now = datetime.now()
+    return any(
+        t.get("user_id") == user_id
+        and t.get("status") in ("pending", "running")
+        and (now - datetime.fromisoformat(t["updated_at"])).total_seconds() < ACTIVE_TASK_STALE_SECONDS
+        for t in TASK_REGISTRY.values()
+    )
 
 
 DEFAULT_SEARCH_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews"]
@@ -151,8 +166,8 @@ def _run_search_job(
         cnt = repo.delete_all_jobs(only_new=True)
         _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} позиции със статус 'нови'.", user_id=user_id, access_token=access_token)
 
-    keywords = (request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"])[:20]
-    max_jobs = min(int(request.max_jobs or user_max_jobs or 15), 100)
+    keywords = cap_keywords(request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"])
+    max_jobs = max(1, min(int(request.max_jobs or user_max_jobs or 15), 100))
 
     if request.sources and "all" not in request.sources:
         active_sources = request.sources
@@ -400,24 +415,22 @@ def start_search(
     """
     user_id = user["id"]
     access_token = user.get("access_token")
-    if any(
-        t.get("user_id") == user_id and t.get("status") in ("pending", "running")
-        for t in TASK_REGISTRY.values()
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Вече има активно търсене. Изчакайте го да приключи.",
-        )
     task_id = str(uuid.uuid4())
-
-    _update_task(
-        task_id=task_id,
-        status_str="pending",
-        progress=0,
-        log_msg=f"Инициализирана задача {task_id}",
-        user_id=user_id,
-        access_token=access_token,
-    )
+    with _START_LOCK:
+        # 409 (not 429): the frontend retries 429 as a cold start, which could start a second search.
+        if _has_active_task(user_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Вече има активно търсене. Изчакайте го да приключи.",
+            )
+        _update_task(
+            task_id=task_id,
+            status_str="pending",
+            progress=0,
+            log_msg=f"Инициализирана задача {task_id}",
+            user_id=user_id,
+            access_token=access_token,
+        )
 
     background_tasks.add_task(
         execute_search_job,

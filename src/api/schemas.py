@@ -2,9 +2,9 @@
 Pydantic v2 schemas for Job-Finder v2 REST API.
 Defines strict request and response schemas for all endpoints.
 """
-from typing import Annotated, Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Union
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class JobResponse(BaseModel):
@@ -54,10 +54,9 @@ class JobAIAnalysisUpdate(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    keywords: Optional[List[Annotated[str, Field(max_length=80)]]] = Field(
+    keywords: Optional[List[str]] = Field(
         default=None,
-        max_length=20,
-        description="List of job keywords to search for. If omitted, uses default settings."
+        description="List of job keywords to search for (max 20 x 80 chars). If omitted, uses default settings."
     )
     sources: Optional[List[str]] = Field(
         default=None,
@@ -77,6 +76,16 @@ class SearchRequest(BaseModel):
         default=False,
         description="Clear all existing user positions before scraping"
     )
+
+    @field_validator("keywords")
+    @classmethod
+    def _cap_keywords(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        return cap_keywords(v) if v is not None else None
+
+
+def cap_keywords(keywords: List[str]) -> List[str]:
+    """Bounds scraper fan-out: at most 20 non-empty keywords of 80 chars each."""
+    return [k.strip()[:80] for k in keywords if str(k).strip()][:20]
 
 
 class SearchTaskStatusResponse(BaseModel):

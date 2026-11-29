@@ -29,7 +29,7 @@ def offline(monkeypatch):
 def test_second_search_rejected_while_first_active(monkeypatch):
     monkeypatch.setattr(search, "execute_search_job", lambda **kwargs: None)  # task stays "pending"
     assert client.post("/api/search/start", json={}).status_code == 200
-    assert client.post("/api/search/start", json={}).status_code == 429
+    assert client.post("/api/search/start", json={}).status_code == 409
 
 
 def test_crashed_search_ends_failed_and_unblocks(monkeypatch):
@@ -45,8 +45,16 @@ def test_crashed_search_ends_failed_and_unblocks(monkeypatch):
 
 
 def test_search_keywords_capped():
-    assert client.post("/api/search/start", json={"keywords": ["k"] * 21}).status_code == 422
-    assert client.post("/api/search/start", json={"keywords": ["x" * 81]}).status_code == 422
+    req = search.SearchRequest(keywords=[f"k{i}" for i in range(30)] + ["x" * 200])
+    assert len(req.keywords) == 20
+    assert search.SearchRequest(keywords=["x" * 200, "  "]).keywords == ["x" * 80]
+
+
+def test_stale_active_task_does_not_block(monkeypatch):
+    monkeypatch.setattr(search, "execute_search_job", lambda **kwargs: None)
+    first = client.post("/api/search/start", json={}).json()["task_id"]
+    search.TASK_REGISTRY[first]["updated_at"] = "2000-01-01T00:00:00"
+    assert client.post("/api/search/start", json={}).status_code == 200
 
 
 def test_cv_rejects_non_pdf():
