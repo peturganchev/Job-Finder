@@ -1,18 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Award,
-  BookOpen,
-  FolderGit2,
-  ExternalLink,
-  CheckCircle2,
-  Sparkles,
-  Save,
-  Loader2,
-  GraduationCap,
-  ChevronDown,
-  ChevronUp,
-  Link2,
-} from 'lucide-react';
+import { Save, Loader2, ExternalLink, CheckCircle2, ChevronDown, ChevronUp, Link2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 
@@ -136,7 +123,7 @@ const PORTFOLIO_PROJECTS: Array<{
 }> = [
   {
     id: '1',
-    name: '1. 🤖 Job-Finder v2 & Market Intelligence Agent',
+    name: '1. Job-Finder & Market Intelligence Agent',
     defaultStatus: 'production',
     level: 'Intermediate',
     desc: 'Автономна система за агрегиране и оценяване на AI/ML позиции (dev.bg, jobs.bg, LinkedIn, EU Remote Jobs, HackerNews) с FastAPI, Supabase RLS, Cloudflare Workers, React 19 и структуриран Gemini BYOK анализ.',
@@ -145,7 +132,7 @@ const PORTFOLIO_PROJECTS: Array<{
   },
   {
     id: '2',
-    name: '2. 📐 Spec-Driven Coding Agent & Reusable Agent Skills',
+    name: '2. Spec-Driven Coding Agent & Reusable Agent Skills',
     defaultStatus: 'planned',
     level: 'Beginner to Intermediate',
     desc: 'Колекция от специализирани Agent Skills и Spec-Driven работни потоци (spec -> plan -> test -> verify), които снабдяват кодиращи агенти с детерминистични правила и контекст без vibe coding.',
@@ -154,7 +141,7 @@ const PORTFOLIO_PROJECTS: Array<{
   },
   {
     id: '3',
-    name: '3. 🧠 Personal Context & Knowledge Server (MCP Server)',
+    name: '3. Personal Context & Knowledge Server (MCP Server)',
     defaultStatus: 'planned',
     level: 'Intermediate',
     desc: 'Персонализиран сървър по Model Context Protocol (MCP) на Anthropic, който излага локални ресурси, бази данни и инструменти със стриктни JSON схеми към AI клиенти и автономни агенти.',
@@ -163,7 +150,7 @@ const PORTFOLIO_PROJECTS: Array<{
   },
   {
     id: '4',
-    name: '4. 📚 Agentic RAG Document Router & Research Assistant',
+    name: '4. Agentic RAG Document Router & Research Assistant',
     defaultStatus: 'planned',
     level: 'Intermediate to Advanced',
     desc: 'Агентен RAG пайплайн с LlamaIndex, който интелигентно маршрутизира заявки между хетерогенни документи, синтезира отговори и прилага итеративни агентни модели (Reflection, Planning, Tool Use).',
@@ -172,7 +159,7 @@ const PORTFOLIO_PROJECTS: Array<{
   },
   {
     id: '5',
-    name: '5. 🧪 AI Agent Trajectory Eval & Tracing Harness',
+    name: '5. AI Agent Trajectory Eval & Tracing Harness',
     defaultStatus: 'planned',
     level: 'Intermediate to Advanced',
     desc: 'Систематична рамка за трасиране и оценка (benchmarking) на многостъпкови агентни траектории. Диагностицира грешки при извикване на инструменти, халюцинации, латентност и разход на токени.',
@@ -181,19 +168,10 @@ const PORTFOLIO_PROJECTS: Array<{
   },
 ];
 
-const STATUS_META: Record<ProjectStatus, { label: string; badgeClass: string }> = {
-  production: {
-    label: 'В ПРОИЗВОДСТВО',
-    badgeClass: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
-  },
-  in_progress: {
-    label: 'В РАЗРАБОТКА',
-    badgeClass: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-  },
-  planned: {
-    label: 'ПЛАНИРАН (Roadmap)',
-    badgeClass: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400',
-  },
+const STATUS_LABELS: Record<ProjectStatus, string> = {
+  production: 'В производство',
+  in_progress: 'В разработка',
+  planned: 'Планиран',
 };
 
 const buildDefaultSkills = (): Record<string, boolean> => {
@@ -399,7 +377,7 @@ export const RoadmapPortfolioView: React.FC = () => {
           { onConflict: 'user_id' }
         );
         if (error) throw error;
-        setSaveMsg('Прогресът и линковете бяха успешно запазени в Supabase профила!');
+        setSaveMsg('Прогресът и линковете бяха успешно запазени успешно!');
       } else {
         setSaveMsg('Прогресът е запазен локално в браузъра!');
       }
@@ -415,196 +393,126 @@ export const RoadmapPortfolioView: React.FC = () => {
   const totalCount = ROADMAP_SKILLS.length;
   const progressRatio = Math.round((completedCount / totalCount) * 100);
 
+  const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
+  const card = 'p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6';
+  const levels = [
+    { level: 1, title: 'Ниво 1: Foundation' },
+    { level: 2, title: 'Ниво 2: Core Track' },
+    { level: 3, title: 'Ниво 3: Specialization' },
+  ];
+
   if (!isOwner) {
     return (
-      <div className="max-w-4xl mx-auto py-16 text-center space-y-4 animate-in fade-in duration-200">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-          <Award className="w-6 h-6" />
-        </div>
-        <h2 className="text-xl font-bold text-white">Персонализиран Skill Roadmap &amp; Портфолио</h2>
-        <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-          Този профил няма конфигуриран персонален roadmap за умения. В бъдеща версия тук ще се генерира интерактивен план, съобразен с желаните от вас роли и пазарни изисквания.
+      <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Пътна карта и портфолио</h1>
+        <p className="text-base text-muted max-w-md mx-auto leading-relaxed">
+          Този профил няма конфигурирана персонална пътна карта за умения. В бъдеще тук ще се генерира интерактивен план, съобразен с желаните от вас роли и пазарни изисквания.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-200">
-      <div className="pb-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto space-y-8">
+      <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Award className="w-5 h-5 text-emerald-400" />
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              Skill Roadmap &amp; AI Portfolio
-            </h1>
-          </div>
-          <p className="text-xs text-slate-400">
-            Пътна карта за специализация: Engineering and Evaluating Autonomous AI Agents &amp; GitHub портфолио
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
+            Пътна карта и портфолио
+          </h1>
+          <p className="text-base text-muted">
+            Специализация: Engineering and Evaluating Autonomous AI Agents и GitHub портфолио
           </p>
         </div>
 
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50 transition self-start sm:self-auto"
+          className="min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50 self-start sm:self-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-          <span>Запази Прогреса</span>
+          <span>Запази прогреса</span>
         </button>
       </div>
 
       {saveMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div role="status" className="p-3.5 rounded border border-line bg-subtle text-ink text-sm flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{saveMsg}</span>
         </div>
       )}
 
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900/60 to-slate-900/40 border border-emerald-500/30 space-y-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-emerald-400" />
-          <h4 className="text-sm font-bold text-emerald-300">
-            💡 Ключово Инженерно Предимство (Unfair Advantage)
-          </h4>
-        </div>
-        <p className="text-xs text-slate-300 leading-relaxed">
-          За разлика от кандидатите, идващи от стандартен уеб девелъпмънт, инженерното образование по <b>Роботика и Мехатроника (ТУ-Варна)</b> и <b>8+ години програмиране на комплексна логика в Dynata</b> дават стабилен фундамент. Теорията на автоматичното управление, крайните автомати (<b>Finite State Machines</b>) и обратните връзки (<b>Feedback Loops</b>) са <u>ТОЧНО фундамента</u>, върху който стъпват съвременните агентни графи и многостъпкови цикли (<b>Reflection, Planning, Tool Execution</b>)!
+      <div className="p-6 rounded-lg bg-subtle border border-line space-y-2">
+        <h2 className={sectionLabel}>Ключово инженерно предимство</h2>
+        <p className="text-base text-ink leading-relaxed">
+          За разлика от кандидатите, идващи от стандартен уеб девелъпмънт, инженерното образование по <b>Роботика и Мехатроника (ТУ-Варна)</b> и <b>8+ години програмиране на комплексна логика в Dynata</b> дават стабилен фундамент. Теорията на автоматичното управление, крайните автомати (<b>Finite State Machines</b>) и обратните връзки (<b>Feedback Loops</b>) са <u>точно фундаментът</u>, върху който стъпват съвременните агентни графи и многостъпкови цикли (<b>Reflection, Planning, Tool Execution</b>).
         </p>
       </div>
 
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+      <section className={card} aria-labelledby="rm-progress">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
           <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <GraduationCap className="w-5 h-5 text-teal-400" />
-              <span>Напредък по 3-те Нива на Специализация</span>
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h2 id="rm-progress" className={sectionLabel}>Напредък по 3-те нива на специализация</h2>
+            <p className="text-sm text-muted mt-1">
               Синхронизиран с твоя DeepLearning.AI Learning Path + Prompt Engineering
             </p>
           </div>
-          <div className="text-xs font-mono px-3 py-1 rounded-lg bg-slate-950 border border-slate-800 text-emerald-400 self-start sm:self-auto">
+          <div className="text-sm font-mono text-ink self-start sm:self-auto">
             {completedCount} от {totalCount} модула ({progressRatio}%)
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="w-full bg-slate-950 h-3 rounded-full overflow-hidden border border-slate-800">
-            <div
-              className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-indigo-400 rounded-full transition-all duration-500"
-              style={{ width: `${progressRatio}%` }}
-            />
+          <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
+            <div className="h-full bg-ink rounded-full" style={{ width: `${progressRatio}%` }} />
           </div>
-          <p className="text-[11px] text-slate-400 flex justify-between font-mono">
+          <p className="text-sm text-muted flex justify-between font-mono">
             <span>0% Основи</span>
-            <span>50% Агентно Ядро</span>
-            <span>100% Production &amp; Evals</span>
+            <span>50% Агентно ядро</span>
+            <span>100% Production и Evals</span>
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-          <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                Ниво 1: Foundation
-              </h4>
+          {levels.map((lv) => (
+            <div key={lv.level} className="p-5 rounded-lg bg-bg border border-line space-y-3">
+              <h3 className={`${sectionLabel} pb-2 border-b border-line`}>{lv.title}</h3>
+              <div className="space-y-1">
+                {ROADMAP_SKILLS.filter((s) => s.level === lv.level).map((s) => (
+                  <label
+                    key={s.id}
+                    className="flex items-start gap-2.5 cursor-pointer text-base min-h-[44px] py-2 select-none"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(skillProgress[s.id])}
+                      onChange={() => toggleSkill(s.id)}
+                      className="mt-1 w-4 h-4 cursor-pointer"
+                    />
+                    <span className={skillProgress[s.id] ? 'text-ink font-medium' : 'text-muted'}>
+                      {s.title}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
-            <div className="space-y-2">
-              {ROADMAP_SKILLS.filter((s) => s.level === 1).map((s) => (
-                <label
-                  key={s.id}
-                  className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 select-none group"
-                >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(skillProgress[s.id])}
-                    onChange={() => toggleSkill(s.id)}
-                    className="mt-0.5 rounded border-slate-700 text-emerald-500 focus:ring-0 cursor-pointer"
-                  />
-                  <span className={`transition ${skillProgress[s.id] ? 'text-white font-medium' : 'text-slate-400'}`}>
-                    {s.title}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                Ниво 2: Core Track
-              </h4>
-            </div>
-            <div className="space-y-2">
-              {ROADMAP_SKILLS.filter((s) => s.level === 2).map((s) => (
-                <label
-                  key={s.id}
-                  className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 select-none group"
-                >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(skillProgress[s.id])}
-                    onChange={() => toggleSkill(s.id)}
-                    className="mt-0.5 rounded border-slate-700 text-emerald-500 focus:ring-0 cursor-pointer"
-                  />
-                  <span className={`transition ${skillProgress[s.id] ? 'text-white font-medium' : 'text-slate-400'}`}>
-                    {s.title}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                Ниво 3: Specialization
-              </h4>
-            </div>
-            <div className="space-y-2">
-              {ROADMAP_SKILLS.filter((s) => s.level === 3).map((s) => (
-                <label
-                  key={s.id}
-                  className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300 select-none group"
-                >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(skillProgress[s.id])}
-                    onChange={() => toggleSkill(s.id)}
-                    className="mt-0.5 rounded border-slate-700 text-emerald-500 focus:ring-0 cursor-pointer"
-                  />
-                  <span className={`transition ${skillProgress[s.id] ? 'text-white font-medium' : 'text-slate-400'}`}>
-                    {s.title}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-4">
+      <section className={card} aria-labelledby="rm-courses">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="w-5 h-5 text-emerald-400" />
-            <div>
-              <h3 className="text-base font-bold text-white">
-                Личен Учебен Път (DeepLearning.AI — 11 Курса)
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Engineering and Evaluating Autonomous AI Agents + Prompt Engineering &amp; Explore More
-              </p>
-            </div>
+          <div>
+            <h2 id="rm-courses" className={sectionLabel}>Личен учебен път (DeepLearning.AI, 11 курса)</h2>
+            <p className="text-sm text-muted mt-1">
+              Engineering and Evaluating Autonomous AI Agents + Prompt Engineering и допълнителни курсове
+            </p>
           </div>
           <a
             href="https://learningpath.deeplearning.ai/share/f5cebde71b3d05be9027b53afd8e3f44"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline font-medium shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[44px] text-sm text-ink underline underline-offset-2 font-semibold shrink-0"
           >
             <span>Отвори Learning Path</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -615,37 +523,35 @@ export const RoadmapPortfolioView: React.FC = () => {
           {DEEPLEARNING_COURSES.map((group) => {
             const isOpen = openCourses === group.level;
             return (
-              <div
-                key={group.level}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 overflow-hidden"
-              >
+              <div key={group.level} className="rounded-lg border border-line bg-surface overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setOpenCourses(isOpen ? null : group.level)}
-                  className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-900/50 transition"
+                  aria-expanded={isOpen}
+                  className="w-full min-h-[44px] p-4 flex items-center justify-between text-left hover:bg-subtle"
                 >
-                  <span className="text-xs font-bold text-slate-200">{group.title}</span>
-                  {isOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                  <span className="text-base font-bold text-ink">{group.title}</span>
+                  {isOpen ? <ChevronUp className="w-4 h-4 text-muted" /> : <ChevronDown className="w-4 h-4 text-muted" />}
                 </button>
 
                 {isOpen && (
-                  <div className="px-4 pb-4 space-y-2 border-t border-slate-800/80 pt-3">
+                  <div className="px-4 pb-4 space-y-2 border-t border-line pt-3">
                     {group.courses.map((c) => (
                       <a
                         key={c.name}
                         href={c.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800/60 hover:border-emerald-500/40 hover:bg-slate-900 transition flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs group"
+                        className="min-h-[44px] p-2.5 rounded border border-line hover:bg-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm"
                       >
-                        <span className="font-medium text-slate-200 group-hover:text-emerald-300 transition inline-flex items-center gap-1.5">
+                        <span className="font-medium text-ink inline-flex items-center gap-1.5">
                           <span>{c.name}</span>
-                          <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-emerald-400 shrink-0" />
+                          <ExternalLink className="w-3 h-3 text-muted shrink-0" />
                         </span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] text-slate-400">{c.meta}</span>
-                          <span className="text-[11px] text-teal-400/90 font-mono">{c.by}</span>
-                        </div>
+                        <span className="flex items-center gap-2 shrink-0 text-muted">
+                          <span>{c.meta}</span>
+                          <span className="font-mono">{c.by}</span>
+                        </span>
                       </a>
                     ))}
                   </div>
@@ -654,18 +560,13 @@ export const RoadmapPortfolioView: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-6">
+      <section className={card} aria-labelledby="rm-portfolio">
         <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <FolderGit2 className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-base font-bold text-white">
-              GitHub Portfolio: Architecting AI Agents
-            </h3>
-          </div>
-          <p className="text-xs text-slate-400">
-            5 примерни проекта, съпоставени към твоя учебен път — добави своя GitHub URL и статус, след което натисни „Запази Прогреса“
+          <h2 id="rm-portfolio" className={sectionLabel}>GitHub портфолио: Architecting AI Agents</h2>
+          <p className="text-sm text-muted mt-1">
+            5 примерни проекта, съпоставени към твоя учебен път. Добави своя GitHub URL и статус, след което натисни „Запази прогреса“.
           </p>
         </div>
 
@@ -673,58 +574,53 @@ export const RoadmapPortfolioView: React.FC = () => {
           {PORTFOLIO_PROJECTS.map((proj) => {
             const currentLink = projectLinks[proj.id] || '';
             const currentStatus = projectStatuses[proj.id] || proj.defaultStatus;
-            const statusInfo = STATUS_META[currentStatus];
             const hasValidUrl = isSafeHttpUrl(currentLink);
 
             return (
-              <div
-                key={proj.id}
-                className="p-5 rounded-xl bg-slate-950 border border-slate-800 hover:border-slate-700 transition space-y-3"
-              >
+              <div key={proj.id} className="p-5 rounded-lg bg-surface border border-line space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h4 className="text-sm font-bold text-white">{proj.name}</h4>
+                    <h3 className="text-base font-bold text-ink">{proj.name}</h3>
                     <select
                       aria-label={`Статус на ${proj.name}`}
                       value={currentStatus}
                       onChange={(e) => handleStatusChange(proj.id, e.target.value as ProjectStatus)}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border bg-slate-950 cursor-pointer focus:outline-none ${statusInfo.badgeClass}`}
+                      className="bg-surface border border-line rounded px-2 min-h-[44px] text-[13px] font-semibold uppercase tracking-wider text-muted cursor-pointer focus:outline-none focus:border-ink"
                     >
-                      <option value="production">В ПРОИЗВОДСТВО</option>
-                      <option value="in_progress">В РАЗРАБОТКА</option>
-                      <option value="planned">ПЛАНИРАН (Roadmap)</option>
+                      <option value="production">{STATUS_LABELS.production}</option>
+                      <option value="in_progress">{STATUS_LABELS.in_progress}</option>
+                      <option value="planned">{STATUS_LABELS.planned}</option>
                     </select>
                   </div>
-                  <span className="text-xs text-slate-500 font-mono">Ниво: {proj.level}</span>
+                  <span className="text-sm text-muted font-mono">Ниво: {proj.level}</span>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed">{proj.desc}</p>
+                <p className="text-base text-ink leading-relaxed">{proj.desc}</p>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {proj.stack.map((tech) => (
                     <span
                       key={tech}
-                      className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-400"
+                      className="px-2 py-0.5 rounded border border-line text-sm font-mono text-muted"
                     >
                       {tech}
                     </span>
                   ))}
                 </div>
 
-                <div className="pt-2 border-t border-slate-800/80 space-y-2.5 text-xs">
-                  <div className="text-slate-400 italic">
-                    💡 Доказва: {proj.proof}
-                  </div>
+                <div className="pt-3 border-t border-line space-y-2.5 text-sm">
+                  <div className="text-muted">Доказва: {proj.proof}</div>
 
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <div className="relative flex-1">
-                      <Link2 className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Link2 className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="url"
+                        aria-label={`GitHub линк за ${proj.name}`}
                         value={currentLink}
                         onChange={(e) => handleLinkChange(proj.id, e.target.value)}
                         placeholder="https://github.com/peturganchev/..."
-                        className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/60"
+                        className="w-full bg-surface border border-line rounded pl-9 pr-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink"
                       />
                     </div>
                     {hasValidUrl ? (
@@ -732,13 +628,13 @@ export const RoadmapPortfolioView: React.FC = () => {
                         href={currentLink.trim()}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 font-semibold text-xs shrink-0 transition"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle font-semibold text-sm shrink-0"
                       >
                         <span>Виж в GitHub</span>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     ) : (
-                      <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-500 text-xs shrink-0">
+                      <span className="inline-flex items-center justify-center min-h-[44px] px-3.5 text-muted text-sm shrink-0">
                         Няма добавен линк
                       </span>
                     )}
@@ -748,7 +644,7 @@ export const RoadmapPortfolioView: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

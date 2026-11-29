@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, Check, Trash2, Clock, Users, RefreshCw, AlertCircle, Copy, CheckCircle2, UserCheck, UserX, ExternalLink } from 'lucide-react';
+import { X, Check, Trash2, Clock, RefreshCw, AlertCircle, Copy, CheckCircle2, UserCheck, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiGetWaitlistRequests, apiApproveWaitlist, apiRejectWaitlist, type WaitlistRequestItem } from '../lib/api';
 
@@ -101,6 +101,15 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
     setTimeout(() => setCopiedId(null), 2500);
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const pendingList = requests.filter((r) => r.status === 'pending');
@@ -114,156 +123,132 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       ? approvedList
       : rejectedList;
 
+  const secondaryBtn =
+    'min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+
+  const tabs: { key: TabType; label: string; count: number }[] = [
+    { key: 'pending', label: 'Чакащи', count: pendingList.length },
+    { key: 'approved', label: 'Одобрени', count: approvedList.length },
+    { key: 'rejected', label: 'Отказани', count: rejectedList.length },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl max-h-[85vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold text-white">Управление на Waitlist</h2>
-                {pendingList.length > 0 && (
-                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 font-semibold animate-pulse">
-                    {pendingList.length} чакащи
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400">
-                Преглед, whitelisting и одобряване на покани за ранен достъп
-              </p>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="waitlist-admin-title"
+        className="relative w-full max-w-3xl max-h-[85vh] bg-surface border border-line rounded-lg shadow-sm flex flex-col overflow-hidden"
+      >
+        <div className="flex items-start justify-between gap-3 p-6 border-b border-line">
+          <div>
+            <h2 id="waitlist-admin-title" className="text-2xl font-extrabold tracking-tight text-ink">Управление на Waitlist</h2>
+            <p className="text-sm text-muted mt-1">
+              Преглед и одобряване на заявки за ранен достъп
+              {pendingList.length > 0 && (
+                <> · <span className="font-mono text-ink">{pendingList.length}</span> чакащи</>
+              )}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 shrink-0">
             <button
+              type="button"
               onClick={fetchRequests}
               disabled={loading}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              aria-label="Презареди"
               title="Презареди"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+              aria-label="Затвори"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Tab Selector */}
-        <div className="flex border-b border-slate-800 px-6 pt-2 bg-slate-900/60">
-          <button
-            onClick={() => { setActiveTab('pending'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`pb-3 pt-2 font-semibold text-xs flex items-center gap-2 relative transition ${
-              activeTab === 'pending' ? 'text-amber-400' : 'text-slate-400 hover:text-slate-300'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Чакащи ({pendingList.length})</span>
-            {activeTab === 'pending' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-amber-400 rounded-t-full" />
-            )}
-          </button>
-
-          <button
-            onClick={() => { setActiveTab('approved'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`ml-6 pb-3 pt-2 font-semibold text-xs flex items-center gap-2 relative transition ${
-              activeTab === 'approved' ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-300'
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Одобрени ({approvedList.length})</span>
-            {activeTab === 'approved' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-400 rounded-t-full" />
-            )}
-          </button>
-
-          <button
-            onClick={() => { setActiveTab('rejected'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`ml-6 pb-3 pt-2 font-semibold text-xs flex items-center gap-2 relative transition ${
-              activeTab === 'rejected' ? 'text-red-400' : 'text-slate-400 hover:text-slate-300'
-            }`}
-          >
-            <UserX className="w-3.5 h-3.5" />
-            <span>Отказани ({rejectedList.length})</span>
-            {activeTab === 'rejected' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-400 rounded-t-full" />
-            )}
-          </button>
+        <div className="flex border-b border-line px-6" role="tablist">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.key}
+              onClick={() => { setActiveTab(t.key); setErrorMsg(null); setSuccessMsg(null); }}
+              className={`min-h-[44px] pr-6 text-sm font-semibold border-b-2 -mb-px ${
+                activeTab === t.key ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
+              }`}
+            >
+              {t.label} (<span className="font-mono">{t.count}</span>)
+            </button>
+          ))}
         </div>
 
-        {/* Content list */}
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {errorMsg && (
-            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
+            <div role="alert" className="mb-4 p-3 rounded border border-line bg-subtle text-ink text-sm flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center justify-between gap-2">
+            <div role="status" className="mb-4 p-3 rounded border border-line bg-subtle text-ink text-sm flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{successMsg}</span>
               </div>
               <button
+                type="button"
                 onClick={() => setSuccessMsg(null)}
-                className="text-slate-400 hover:text-white text-xs"
+                aria-label="Затвори съобщението"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-muted hover:text-ink"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
           {currentList.length === 0 && !loading ? (
-            <div className="text-center py-12 text-slate-500 text-sm">
+            <div className="text-center py-12 text-muted text-base">
               {activeTab === 'pending'
-                ? 'Няма чакащи заявки. Всички кандидати са обслужени!'
+                ? 'Няма чакащи заявки. Всички кандидати са обслужени.'
                 : activeTab === 'approved'
                 ? 'Все още няма одобрени кандидати.'
                 : 'Няма отказани заявки.'}
             </div>
           ) : (
-            <div className="divide-y divide-slate-800/80">
+            <div className="divide-y divide-line">
               {currentList.map((req) => (
                 <div key={req.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-white text-sm">{req.full_name}</span>
-                      <span className="text-xs text-slate-400">({req.email})</span>
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                          req.status === 'approved'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : req.status === 'rejected'
-                            ? 'bg-red-500/10 text-red-400 border border-red-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                        }`}
-                      >
+                      <span className="font-semibold text-ink text-base">{req.full_name}</span>
+                      <span className="text-sm text-muted">({req.email})</span>
+                      <span className="text-[13px] font-semibold uppercase tracking-wider text-muted">
                         {req.status === 'approved' ? 'Одобрен' : req.status === 'rejected' ? 'Отказан' : 'Чакащ'}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                    <div className="flex items-center gap-3 text-sm text-muted flex-wrap">
                       {req.target_job_title && (
-                        <span>🎯 Роля: <strong className="text-slate-300">{req.target_job_title}</strong></span>
+                        <span>Роля: <strong className="text-ink">{req.target_job_title}</strong></span>
                       )}
                       {req.years_of_experience && (
-                        <span>⏳ Опит: <strong className="text-slate-300">{req.years_of_experience} г.</strong></span>
+                        <span>Опит: <strong className="text-ink font-mono">{req.years_of_experience} г.</strong></span>
                       )}
                       {req.linkedin_url && (
                         <a
                           href={req.linkedin_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 underline underline-offset-2"
+                          className="min-h-[44px] inline-flex items-center gap-1 text-ink underline underline-offset-2"
                         >
                           LinkedIn <ExternalLink className="w-3 h-3" />
                         </a>
@@ -271,29 +256,30 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                     </div>
 
                     {req.created_at && (
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                      <div className="flex items-center gap-1 text-sm text-muted">
                         <Clock className="w-3 h-3" />
-                        <span>Подадена: {new Date(req.created_at).toLocaleString('bg-BG')}</span>
+                        <span>Подадена: <span className="font-mono">{new Date(req.created_at).toLocaleString('bg-BG')}</span></span>
                       </div>
                     )}
                   </div>
 
-                  {/* Actions depending on Tab */}
                   <div className="flex items-center gap-2 shrink-0">
                     {activeTab === 'pending' && (
                       <>
                         <button
+                          type="button"
                           onClick={() => handleApprove(req)}
                           disabled={actionLoadingId === req.id}
-                          className="px-3.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40"
+                          className="min-h-[44px] px-3.5 rounded bg-accent text-on-accent text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>{actionLoadingId === req.id ? 'Одобряване...' : 'Одобри'}</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleReject(req)}
                           disabled={actionLoadingId === req.id}
-                          className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40"
+                          className={secondaryBtn}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{actionLoadingId === req.id ? '...' : 'Откажи'}</span>
@@ -302,34 +288,34 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                     )}
 
                     {activeTab === 'approved' && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleCopyInvite(req)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition"
-                          title="Копирай директен линк за регистрация"
-                        >
-                          {copiedId === req.id ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                              <span className="text-emerald-400 font-semibold">Копиран!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5 text-slate-400" />
-                              <span>Копирай покана</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyInvite(req)}
+                        className={secondaryBtn}
+                        title="Копирай директен линк за регистрация"
+                      >
+                        {copiedId === req.id ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Копиран</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Копирай покана</span>
+                          </>
+                        )}
+                      </button>
                     )}
 
                     {activeTab === 'rejected' && (
                       <button
+                        type="button"
                         onClick={() => handleApprove(req)}
                         disabled={actionLoadingId === req.id}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium flex items-center gap-1.5 transition"
+                        className={secondaryBtn}
                       >
-                        <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <UserCheck className="w-3.5 h-3.5" />
                         <span>Одобри все пак</span>
                       </button>
                     )}

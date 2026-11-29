@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Lock, Mail, Loader2, AlertCircle, CheckCircle2, UserPlus, LogIn, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Lock, Mail, Loader2, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { apiCheckWaitlist } from '../lib/api';
@@ -45,6 +45,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,11 +83,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (error) throw error;
         onClose();
       } else {
-        // 1. If user already authenticated via Supabase invite token redirect, simply set password
+        // 1. If user already authenticated via an invite token redirect, simply set password
         if (session?.user) {
           const { error: updateErr } = await supabase.auth.updateUser({ password });
           if (updateErr) throw updateErr;
-          setSuccessMsg('🎉 Паролата е зададена успешно! Влизане в таблото...');
+          setSuccessMsg('Паролата е зададена успешно! Влизане в таблото...');
           setTimeout(() => {
             onClose();
             window.location.href = window.location.origin + '/#jobs';
@@ -95,12 +104,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           return;
         }
 
-        // 3. Perform Supabase Sign Up or Set Password
+        // 3. Perform Sign Up or Set Password
         const { error: signUpError } = await signUp(cleanEmail, password);
         if (signUpError) {
           const errMsg = signUpError.message?.toLowerCase() || '';
           if (errMsg.includes('already') || errMsg.includes('registered')) {
-            // User was invited via Supabase invite_user_by_email, try signing in or updating password
+            // User was invited by email, try signing in or updating password
             const { error: signInErr } = await signIn(cleanEmail, password);
             if (signInErr) {
               // Try updating user password directly
@@ -120,7 +129,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           }
         }
 
-        setSuccessMsg('🎉 Добре дошли! Влизане в таблото...');
+        setSuccessMsg('Добре дошли! Влизане в таблото...');
         setTimeout(() => {
           onClose();
           window.location.href = window.location.origin + '/#jobs';
@@ -145,47 +154,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        className="relative w-full max-w-md bg-surface border border-line rounded-lg shadow-sm overflow-hidden p-6 sm:p-8"
+      >
         <button
+          type="button"
           onClick={handleClose}
-          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          aria-label="Затвори"
+          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Header Tabs */}
-        <div className="flex border-b border-slate-800 mb-6">
+        <h2 id="auth-modal-title" className="text-2xl font-extrabold tracking-tight text-ink mb-4 pr-10">
+          {mode === 'signin' ? 'Вход' : 'Регистрация'}
+        </h2>
+
+        <div className="flex border-b border-line mb-6" role="tablist">
           <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signin'}
             onClick={() => { setMode('signin'); setErrorMsg(null); setIsWaitlistBlocked(false); }}
-            className={`pb-3 font-semibold text-sm transition relative flex items-center gap-2 ${
-              mode === 'signin' ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-300'
+            className={`min-h-[44px] pb-2 pr-4 font-semibold text-sm border-b-2 -mb-px ${
+              mode === 'signin' ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
             }`}
           >
-            <LogIn className="w-4 h-4" />
-            <span>Вход в Системата</span>
-            {mode === 'signin' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-400 rounded-t-full" />
-            )}
+            Вход
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signup'}
             onClick={() => { setMode('signup'); setErrorMsg(null); setIsWaitlistBlocked(false); }}
-            className={`ml-6 pb-3 font-semibold text-sm transition relative flex items-center gap-2 ${
-              mode === 'signup' ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-300'
+            className={`min-h-[44px] pb-2 px-4 font-semibold text-sm border-b-2 -mb-px ${
+              mode === 'signup' ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
             }`}
           >
-            <UserPlus className="w-4 h-4" />
-            <span>Регистрация & Парола</span>
-            {mode === 'signup' && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-400 rounded-t-full" />
-            )}
+            Регистрация и парола
           </button>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-start gap-2.5">
+          <div role="alert" className="mb-4 p-3.5 rounded border border-line bg-subtle text-ink text-sm flex items-start gap-2.5">
             {isWaitlistBlocked ? (
-              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
             ) : (
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             )}
@@ -199,9 +216,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       handleClose();
                       onOpenWaitlist();
                     }}
-                    className="text-amber-400 hover:text-amber-300 font-semibold underline underline-offset-2 transition text-xs"
+                    className="min-h-[44px] text-ink font-semibold underline underline-offset-2 text-sm"
                   >
-                    👉 Подайте заявка за достъп сега
+                    Подайте заявка за достъп сега
                   </button>
                 </div>
               )}
@@ -210,7 +227,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         {successMsg && (
-          <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+          <div role="status" className="mb-4 p-3 rounded border border-line bg-subtle text-ink text-sm flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -219,63 +236,62 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label htmlFor="auth-email" className="block text-[13px] font-semibold uppercase tracking-wider text-muted">
                 Имейл адрес
               </label>
               {prefilledEmail && mode === 'signup' && (
-                <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                <span className="text-xs text-muted font-semibold flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> Одобрен за достъп
                 </span>
               )}
             </div>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-3 w-4 h-4 text-slate-500" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
               <input
+                id="auth-email"
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="developer@example.com"
-                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition ${
-                  prefilledEmail && mode === 'signup'
-                    ? 'border-emerald-500/50 bg-emerald-950/20 text-emerald-200'
-                    : 'border-slate-800'
-                }`}
+                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <label htmlFor="auth-password" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
               {mode === 'signup' ? 'Създай парола' : 'Парола'}
             </label>
             <div className="relative">
-              <Lock className="absolute left-3.5 top-3 w-4 h-4 text-slate-500" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
               <input
+                id="auth-password"
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
+                className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
               />
             </div>
           </div>
 
           {mode === 'signup' && (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label htmlFor="auth-confirm" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
                 Потвърди паролата
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-3 w-4 h-4 text-slate-500" />
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
                 <input
+                  id="auth-confirm"
                   type="password"
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
+                  className="w-full pl-10 pr-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
                 />
               </div>
             </div>
@@ -284,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-60 transition"
+            className="w-full mt-2 min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {loading ? (
               <>
@@ -294,13 +310,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ) : mode === 'signin' ? (
               <span>Вход</span>
             ) : (
-              <span>Завърши регистрацията и задай парола →</span>
+              <span>Завърши регистрацията и задай парола</span>
             )}
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
-          <p className="text-xs text-slate-400">
+        <div className="mt-6 pt-5 border-t border-line text-center">
+          <p className="text-sm text-muted">
             Нямате одобрен акаунт?{' '}
             <button
               type="button"
@@ -308,7 +324,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 handleClose();
                 onOpenWaitlist();
               }}
-              className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition"
+              className="min-h-[44px] text-ink font-semibold underline underline-offset-2"
             >
               Поискайте достъп през Waitlist
             </button>

@@ -1,18 +1,9 @@
-import React from 'react';
-import {
-  Cpu,
-  LogIn,
-  LogOut,
-  Sparkles,
-  Database,
-  Server,
-  Users,
-  Sun,
-  Moon,
-  Loader2,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { MAIN_TABS } from './navTabs';
+
 
 interface NavbarProps {
   currentTab: string;
@@ -23,7 +14,8 @@ interface NavbarProps {
   apiHealthy: boolean;
   apiWaking?: boolean;
   onWakeBackend?: () => void;
-  uiMode?: 'simple' | 'pro';
+  counts?: Partial<Record<string, number>>;
+  lastScanLabel?: string | null;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -35,201 +27,154 @@ export const Navbar: React.FC<NavbarProps> = ({
   apiHealthy,
   apiWaking = false,
   onWakeBackend,
-  uiMode = 'simple',
+  counts = {},
+  lastScanLabel,
 }) => {
   const { user, signOut, isWaitlistAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const navItems = uiMode === 'simple'
-    ? [
-        { id: 'jobs', label: '📋 Обяви & Търсене' },
-        { id: 'profile', label: '👤 CV & Профил' },
-        { id: 'settings', label: '⚙️ Настройки' },
-      ]
-    : [
-        { id: 'jobs', label: 'Обяви & Табло' },
-        { id: 'search', label: 'Търсене & Скрапване' },
-        { id: 'roadmap', label: 'План & Портфолио' },
-        { id: 'profile', label: 'CV & Профил' },
-        { id: 'insights', label: 'Пазарен Анализ' },
-        { id: 'settings', label: 'Настройки' },
-      ];
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const choose = (action: () => void) => {
+    setMenuOpen(false);
+    action();
+  };
+
+  const menuItem =
+    'w-full text-left min-h-[44px] px-3 rounded text-base font-semibold text-ink hover:bg-subtle';
 
   return (
-    <header className="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40 px-6 py-3.5">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-        {/* Brand Logo */}
-        <div className="flex items-center gap-6">
-          <div
-            onClick={() => onSelectTab('jobs')}
-            className="flex items-center gap-3 cursor-pointer group"
+    <header className="shrink-0 flex flex-wrap items-center gap-x-8 gap-y-2 px-4 sm:px-6 py-3 bg-surface border-b border-line">
+      <button
+        type="button"
+        onClick={() => onSelectTab('jobs')}
+        className="flex items-center gap-2.5 min-h-[44px] text-xl font-extrabold tracking-tight text-ink"
+      >
+        <span aria-hidden="true" className="flex items-center justify-center w-6 h-6 rounded-md bg-ink">
+          <span className="block w-2 h-2 rounded-full bg-accent" />
+        </span>
+        <span>Job-Finder</span>
+      </button>
+
+      {user && (
+        <nav aria-label="Основна навигация" className="hidden md:flex flex-wrap gap-1">
+          {MAIN_TABS.map((tab) => {
+            const active = currentTab === tab.id;
+            const count = counts[tab.id];
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onSelectTab(tab.id)}
+                className={`flex items-center gap-2 min-h-[44px] px-3.5 rounded text-base ${
+                  active ? 'bg-subtle font-bold text-ink' : 'font-semibold text-muted hover:bg-subtle hover:text-ink'
+                }`}
+              >
+                {tab.label}
+                {count !== undefined && <span className="font-mono text-[13px] font-medium text-muted">{count}</span>}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      <div className="flex items-center gap-4 ml-auto">
+        {/* Server status only while it is not ready (Render free tier sleeps). */}
+        {!apiHealthy && (
+          <button
+            type="button"
+            onClick={!apiWaking ? onWakeBackend : undefined}
+            disabled={apiWaking}
+            className="flex items-center gap-2 min-h-[44px] px-2 text-sm text-muted hover:text-ink disabled:hover:text-muted"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-              <Cpu className="w-6 h-6 text-on-accent font-bold" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-                  Job-Finder
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  v2
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                Archevyn Autonomous AI Systems
-              </p>
-            </div>
-          </div>
+            {apiWaking && <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />}
+            <span>{apiWaking ? 'Сървърът се събужда…' : 'Сървърът спи · събуди'}</span>
+          </button>
+        )}
+        {apiHealthy && lastScanLabel && (
+          <span className="hidden sm:inline text-sm text-muted">{lastScanLabel}</span>
+        )}
 
-          {/* Desktop Navigation - Only visible when authenticated */}
-          {user && (
-            <nav className="hidden md:flex items-center gap-1 pl-4 border-l border-slate-800">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => onSelectTab(item.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    currentTab === item.id
-                      ? 'bg-slate-800 text-emerald-400 border border-slate-700/80'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                  }`}
-                >
-                  {item.label}
+        {user ? (
+          <div ref={menuRef} className="relative">
+            <button
+              ref={triggerRef}
+              type="button"
+              aria-label="Профил и настройки"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="w-11 h-11 rounded-full border border-line bg-surface text-ink font-bold hover:bg-subtle"
+            >
+              {user.email?.[0]?.toUpperCase() || 'П'}
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                aria-label="Профил и настройки"
+                className="absolute right-0 top-full mt-2 z-50 w-64 p-1.5 rounded-lg border border-line bg-surface shadow-sm"
+              >
+                <p className="px-3 pt-2 pb-2 text-sm text-muted truncate">{user.email}</p>
+                <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('settings'))}>
+                  Настройки
                 </button>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        {/* Status Indicators & Auth Actions */}
-        <div className="flex items-center gap-3">
-          {/* Status Pills */}
-          <div className="flex items-center gap-2 text-xs text-slate-400">
+                <button role="menuitem" type="button" className={menuItem} onClick={() => choose(() => onSelectTab('roadmap'))}>
+                  Пътна карта
+                </button>
+                {isWaitlistAdmin && (
+                  <button role="menuitem" type="button" className={menuItem} onClick={() => choose(onOpenAdmin)}>
+                    Заявки за достъп
+                  </button>
+                )}
+                <button role="menuitem" type="button" className={menuItem} onClick={() => choose(toggleTheme)}>
+                  {theme === 'dark' ? 'Светла тема' : 'Тъмна тема'}
+                </button>
+                <div aria-hidden="true" className="my-1 h-px bg-line" />
+                <button role="menuitem" type="button" className={`${menuItem} text-muted`} onClick={() => choose(signOut)}>
+                  Изход
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={!apiHealthy && !apiWaking ? onWakeBackend : undefined}
-              title={
-                apiHealthy
-                  ? 'FastAPI сървърът е онлайн'
-                  : apiWaking
-                  ? 'FastAPI сървърът се събужда...'
-                  : 'Кликнете за събуждане на FastAPI сървъра'
-              }
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition ${
-                apiHealthy
-                  ? 'bg-slate-950 border border-slate-800 text-slate-300 cursor-default'
-                  : apiWaking
-                  ? 'border border-amber-500/40 bg-amber-500/10 text-amber-300 cursor-wait'
-                  : 'bg-slate-950 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 hover:border-rose-500/40 cursor-pointer'
-              }`}
+              onClick={onOpenWaitlist}
+              className="hidden sm:flex items-center min-h-[44px] px-4 rounded border border-line text-ink font-semibold hover:bg-subtle"
             >
-              {apiHealthy ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <Server className="w-3 h-3 text-emerald-400" />
-                  <span>FastAPI</span>
-                </>
-              ) : apiWaking ? (
-                <>
-                  <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
-                  <span>Събуждане...</span>
-                </>
-              ) : (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-rose-400" />
-                  <Server className="w-3 h-3 text-rose-400" />
-                  <span>FastAPI • Събуди ⚡</span>
-                </>
-              )}
+              Поискай достъп
             </button>
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800">
-              <span className="w-2 h-2 rounded-full bg-teal-400" />
-              <Database className="w-3 h-3 text-slate-500" />
-              <span>Supabase RLS</span>
-            </div>
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="flex items-center min-h-[44px] px-4 rounded bg-ink text-surface font-bold"
+            >
+              Вход
+            </button>
           </div>
-
-          {/* User state */}
-          {user ? (
-            <div className="flex items-center gap-2">
-              {isWaitlistAdmin && (
-                <button
-                  onClick={onOpenAdmin}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 text-xs font-semibold flex items-center gap-1.5 transition"
-                  title="Административен панел за одобрение на чакащи потребители"
-                >
-                  <Users className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Waitlist Admin</span>
-                </button>
-              )}
-
-              {/* Theme Toggle Button next to email */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Превключи към светла тема' : 'Превключи към тъмна тема'}
-                title={theme === 'dark' ? 'Превключи към светла тема (Seafoam)' : 'Превключи към тъмна тема (Midnight)'}
-                className="p-2 rounded-xl text-slate-300 hover:text-emerald-400 bg-slate-800/60 hover:bg-slate-800/90 border border-slate-700/80 transition shadow-sm flex items-center justify-center cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-300 transition-transform duration-300 hover:rotate-45" />
-                ) : (
-                  <Moon className="w-4 h-4 text-teal-600 transition-transform duration-300 hover:-rotate-12" />
-                )}
-              </button>
-
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700/80 text-xs text-slate-200">
-                <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-[10px]">
-                  {user.email?.[0].toUpperCase() || 'U'}
-                </div>
-                <span className="font-medium max-w-[120px] sm:max-w-[160px] truncate">
-                  {user.email}
-                </span>
-              </div>
-
-              <button
-                onClick={signOut}
-                className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-slate-800/80 transition"
-                title="Изход от профила"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Превключи към светла тема' : 'Превключи към тъмна тема'}
-                title={theme === 'dark' ? 'Превключи към светла тема (Seafoam)' : 'Превключи към тъмна тема (Midnight)'}
-                className="p-2 rounded-xl text-slate-300 hover:text-emerald-400 bg-slate-800/60 hover:bg-slate-800/90 border border-slate-700/80 transition shadow-sm flex items-center justify-center cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-300 transition-transform duration-300 hover:rotate-45" />
-                ) : (
-                  <Moon className="w-4 h-4 text-teal-600 transition-transform duration-300 hover:-rotate-12" />
-                )}
-              </button>
-
-              <button
-                onClick={onOpenWaitlist}
-                className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Заявка за достъп</span>
-              </button>
-
-              <button
-                onClick={onOpenAuth}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Вход</span>
-              </button>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </header>
   );

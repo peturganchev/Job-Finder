@@ -26,6 +26,7 @@ export interface Job {
   cover_letter?: string | null;
   search_keyword?: string | null;
   scraped_at?: string;
+  updated_at?: string | null;
   notified?: boolean;
 }
 

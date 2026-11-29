@@ -3,27 +3,37 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { Navbar } from './components/Navbar';
-import { Footer } from './components/Footer';
 import { MobileNav } from './components/MobileNav';
 import { AuthModal } from './components/AuthModal';
 import { WaitlistModal } from './components/WaitlistModal';
 import { WaitlistAdminModal } from './components/WaitlistAdminModal';
-import { UnifiedJobsView } from './components/UnifiedJobsView';
-import { JobDetailModal } from './components/JobDetailModal';
-import { SearchView } from './components/SearchView';
+import { JobsView } from './components/JobsView';
+import { ApplicationsView } from './components/ApplicationsView';
 import { ProfileView } from './components/ProfileView';
 import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
 import { RoadmapPortfolioView } from './components/RoadmapPortfolioView';
-import { apiFetchJobs, apiUpdateJobStatus, apiDeleteJob, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
-import type { Job, ApplicationStatus, MarketStats, UIMode } from './types';
-import { Sparkles, Lock, LogIn, Cpu } from 'lucide-react';
+import { apiFetchJobs, apiUpdateJobStatus, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
+import type { Job, ApplicationStatus, MarketStats } from './types';
+
+const PAGE = 'max-w-6xl mx-auto px-4 sm:px-6 py-8';
+const TABS = ['jobs', 'applications', 'profile', 'insights', 'settings', 'roadmap'];
+
+function lastScanLabel(jobs: Job[]): string | null {
+  const times = jobs.map((j) => Date.parse(j.scraped_at || '')).filter((t) => !Number.isNaN(t));
+  if (times.length === 0) return null;
+  const minutes = Math.max(0, Math.round((Date.now() - Math.max(...times)) / 60000));
+  if (minutes < 60) return `Последно сканиране преди ${minutes} мин`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Последно сканиране преди ${hours} ч`;
+  return `Последно сканиране преди ${Math.round(hours / 24)} дни`;
+}
 
 
 function AppContent() {
   const { user, session, loading: authLoading } = useAuth();
   const { applyServerTheme } = useTheme();
-  const { showSuccess, showError, showInfo } = useToast();
+  const { showError, showInfo } = useToast();
 
   // 1. Detect if the user arrived via registration/invite link (?register=true, #register, or #type=invite)
   const initialInvite = (() => {
@@ -70,12 +80,11 @@ function AppContent() {
     try {
       if (!initialInvite.isInvite) {
         const hash = window.location.hash.replace('#', '');
-        const validTabs = ['jobs', 'search', 'roadmap', 'profile', 'insights', 'settings'];
-        if (hash && validTabs.includes(hash)) {
+        if (hash && TABS.includes(hash)) {
           return hash;
         }
         const saved = localStorage.getItem('jobfinder_active_tab');
-        if (saved && validTabs.includes(saved)) {
+        if (saved && TABS.includes(saved)) {
           return saved;
         }
       }
@@ -98,8 +107,8 @@ function AppContent() {
     setIsAuthOpen(true);
   };
 
-  // Selected Job for Detail Modal
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  // Job shown in the detail pane of "Обяви" (also opened from "Кандидатури")
+  const [selectedJobId, setSelectedJobId] = useState<string | number | null>(null);
 
   // Jobs data (always loaded fresh from the API for the signed-in user)
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -142,26 +151,22 @@ function AppContent() {
   const handleWakeBackend = useCallback(async () => {
     if (apiWaking || apiHealthy) return;
     setApiWaking(true);
-    showInfo('⚡ Стартиране на FastAPI сървъра в Render... Обикновено отнема ~35-45 секунди.');
+    showInfo('Сървърът се събужда. Обикновено отнема около 40 секунди.');
     try {
-      const ok = await apiWakeBackend((attempt, max) => {
-        console.log(`[FastAPI Wakeup] Attempt ${attempt}/${max}...`);
-      });
+      const ok = await apiWakeBackend(() => {});
+      setApiWaking(false);
       if (ok) {
         setApiHealthy(true);
-        setApiWaking(false);
-        showSuccess('✅ FastAPI сървърът е онлайн и готов за търсене!');
         loadJobs();
       } else {
-        setApiWaking(false);
-        showError('⚠️ Сървърът се забави. Моля, опитайте отново след малко.');
+        showError('Сървърът се забави. Опитайте отново след малко.');
       }
     } catch (err) {
       console.error('Error waking backend:', err);
       setApiWaking(false);
-      showError('⚠️ Възникна грешка при събуждане на сървъра.');
+      showError('Сървърът не отговаря. Опитайте отново след малко.');
     }
-  }, [apiWaking, apiHealthy, showInfo, showSuccess, showError, loadJobs]);
+  }, [apiWaking, apiHealthy, showInfo, showError, loadJobs]);
 
   // Load market statistics (with deduplication support)
   const loadStats = useCallback(async (deduplicate: boolean = true) => {
@@ -177,18 +182,7 @@ function AppContent() {
     }
   }, []);
 
-  // UI Mode (Simple vs Pro)
-  const [uiMode, setUiMode] = useState<UIMode>(() => {
-    try {
-      const saved = localStorage.getItem('jf_ui_mode');
-      return saved === 'pro' ? 'pro' : 'simple';
-    } catch {
-      return 'simple';
-    }
-  });
-
-  const proOnlyTabs = ['search', 'roadmap', 'insights'];
-  const activeTab = uiMode === 'simple' && proOnlyTabs.includes(currentTab) ? 'jobs' : currentTab;
+  const activeTab = currentTab;
 
   useEffect(() => {
     try {
@@ -231,10 +225,6 @@ function AppContent() {
   const loadSettings = useCallback(async () => {
     try {
       const data = await apiGetSettings(tokenRef.current);
-      if (data.ui_mode) {
-        setUiMode(data.ui_mode);
-        localStorage.setItem('jf_ui_mode', data.ui_mode);
-      }
       if (data.theme) {
         applyServerTheme(data.theme);
       }
@@ -312,11 +302,8 @@ function AppContent() {
     const prevJobs = [...jobs];
     // Optimistic UI update
     setJobs((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j))
+      prev.map((j) => (j.id === jobId ? { ...j, status: newStatus, updated_at: new Date().toISOString() } : j))
     );
-    if (selectedJob && selectedJob.id === jobId) {
-      setSelectedJob({ ...selectedJob, status: newStatus });
-    }
 
     try {
       await apiUpdateJobStatus(jobId, newStatus, session?.access_token);
@@ -326,34 +313,23 @@ function AppContent() {
     }
   };
 
-  // Job Delete
-  const handleDeleteJob = async (jobId: string | number) => {
-    setJobs((prev) => prev.filter((j) => j.id !== jobId));
-    try {
-      await apiDeleteJob(jobId, session?.access_token);
-    } catch (err) {
-      console.error('Job delete failed:', err);
-      loadJobs();
-    }
+  const counts = {
+    jobs: jobs.filter((j) => j.status === 'new').length,
+    applications: jobs.filter((j) => !['new', 'rejected', 'archived'].includes(j.status)).length,
   };
+  // "Обяви" is a split pane that scrolls inside itself; every other screen scrolls the main area.
+  const lockedMain = Boolean(user) && activeTab === 'jobs';
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-app-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 animate-pulse">
-            <Cpu className="w-7 h-7 text-on-accent font-bold" />
-          </div>
-          <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-slate-400 font-medium tracking-wide">Проверка на защитена сесия...</p>
-        </div>
+      <div className="h-dvh flex items-center justify-center bg-bg text-muted" role="status">
+        Зареждане…
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-app-bg text-slate-100 flex flex-col font-sans selection:bg-emerald-500/30 selection:text-emerald-300">
-      {/* Navigation */}
+    <div className="h-dvh flex flex-col bg-bg text-ink font-sans">
       <Navbar
         currentTab={activeTab}
         onSelectTab={setCurrentTab}
@@ -363,152 +339,102 @@ function AppContent() {
         apiHealthy={apiHealthy}
         apiWaking={apiWaking}
         onWakeBackend={handleWakeBackend}
-        uiMode={uiMode}
+        counts={counts}
+        lastScanLabel={lastScanLabel(jobs)}
       />
 
-      {/* Main View Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 pb-24 md:pb-8 flex flex-col">
+      <main
+        className={`flex-1 min-h-0 w-full ${
+          lockedMain ? 'overflow-hidden' : 'overflow-y-auto'
+        }`}
+      >
         {!user ? (
-          <div className="flex-1 flex items-center justify-center py-8 sm:py-16">
-            <div className="max-w-xl w-full mx-auto p-8 sm:p-12 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-2xl backdrop-blur-xl text-center relative overflow-hidden animate-in fade-in zoom-in-95 duration-300">
-              {/* Background Ambient Glow */}
-              <div className="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-
-              <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
-                <Lock className="w-8 h-8" />
-              </div>
-
-              <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-3">
-                Защитена AI Платформа
-              </span>
-
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-3">
-                Изисква се Вход в Системата
-              </h2>
-
-              <p className="text-sm text-slate-300 leading-relaxed mb-8 max-w-md mx-auto">
-                За достъп до обявите, Kanban таблото, автономния скрапър, пазарните анализи и AI инструментите, моля влезте с вашия профил.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3 justify-center mb-8">
-                <button
-                  onClick={() => handleOpenAuth('signin')}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-on-accent font-bold text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>Вход в Профила</span>
-                </button>
-                <button
-                  onClick={() => setIsWaitlistOpen(true)}
-                  className="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 font-semibold text-sm flex items-center justify-center gap-2 transition hover:bg-slate-700/80"
-                >
-                  <Sparkles className="w-4 h-4 text-emerald-400" />
-                  <span>Поискай достъп (Waitlist)</span>
-                </button>
-              </div>
-
-              {/* Security info card */}
-              <div className="pt-6 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-                <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800/60">
-                  <h4 className="text-xs font-bold text-slate-200 mb-1">🔐 Row-Level Security</h4>
-                  <p className="text-[11px] text-slate-400">Пълна изолация на данните и настройките в Supabase.</p>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800/60">
-                  <h4 className="text-xs font-bold text-slate-200 mb-1">🤖 Autonomous Agent</h4>
-                  <p className="text-[11px] text-slate-400">Playwright скрапване на dev.bg, jobs.bg и LinkedIn.</p>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800/60">
-                  <h4 className="text-xs font-bold text-slate-200 mb-1">⚡ Gemini 2.5 Flash</h4>
-                  <p className="text-[11px] text-slate-400">Моментален Match Score и мотивационни писма.</p>
-                </div>
-              </div>
+          <section className="max-w-xl mx-auto px-6 py-16 sm:py-24 flex flex-col gap-6">
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">
+              Обявите, които наистина пасват на профила ти.
+            </h1>
+            <p className="text-lg text-muted max-w-[52ch]">
+              Job-Finder събира обяви от dev.bg, jobs.bg, LinkedIn и други, оценява колко пасват на опита ти
+              и пази кандидатурите ти на едно място.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => handleOpenAuth('signin')}
+                className="min-h-[48px] px-6 rounded-lg bg-accent text-on-accent font-bold"
+              >
+                Вход
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsWaitlistOpen(true)}
+                className="min-h-[48px] px-6 rounded-lg border border-line text-ink font-semibold hover:bg-subtle"
+              >
+                Поискай достъп
+              </button>
             </div>
-          </div>
+            <p className="text-sm text-muted">Достъпът е с покана. Заявките се преглеждат ръчно.</p>
+          </section>
         ) : (
           <>
-            {/* Tab 1: Jobs & Unified / Kanban Dashboard */}
             {activeTab === 'jobs' && (
-              <UnifiedJobsView
+              <div className="h-full max-w-[1360px] mx-auto px-4 sm:px-6 py-4 sm:py-6">
+              <JobsView
                 jobs={jobs}
                 loading={loadingJobs}
                 onRefresh={loadJobs}
-                onSelectJob={(j) => setSelectedJob(j)}
                 onStatusChange={handleStatusChange}
                 authToken={session?.access_token}
                 activeSources={activeSources}
                 maxJobsPerSource={maxJobsPerSource}
-                initialViewMode={uiMode === 'pro' ? 'kanban' : 'list'}
+                selectedJobId={selectedJobId}
+                onSelectedJobChange={setSelectedJobId}
               />
+              </div>
             )}
 
-            {/* Tab 2: Autonomous Scraper & Search (Pro Mode only) */}
-            {activeTab === 'search' && uiMode === 'pro' && (
-              <SearchView
-                onViewJobs={() => {
+            {activeTab === 'applications' && (
+              <ApplicationsView
+                jobs={jobs}
+                onStatusChange={handleStatusChange}
+                onOpenJob={(job) => {
+                  setSelectedJobId(job.id);
                   setCurrentTab('jobs');
-                  loadJobs();
                 }}
-                onOpenAuth={() => setIsAuthOpen(true)}
               />
             )}
 
-            {/* Tab 3: Skill Roadmap & Portfolio (Pro Mode only) */}
-            {activeTab === 'roadmap' && uiMode === 'pro' && (
-              <RoadmapPortfolioView />
-            )}
+            {activeTab === 'roadmap' && <div className={PAGE}><RoadmapPortfolioView /></div>}
 
-            {/* Tab 4: Profile & CV Intelligence */}
-            {activeTab === 'profile' && (
-              <ProfileView />
-            )}
+            {activeTab === 'profile' && <div className={PAGE}><ProfileView /></div>}
 
-            {/* Tab 5: Market Insights & Analytics (Pro Mode only) */}
-            {activeTab === 'insights' && uiMode === 'pro' && (
+            {activeTab === 'insights' && (
+              <div className={PAGE}>
               <InsightsView
                 stats={marketStats}
                 jobs={jobs}
                 loadingStats={loadingStats}
                 onRefreshStats={loadStats}
               />
+              </div>
             )}
 
-            {/* Tab 6: System Settings & Gemini BYOK */}
             {activeTab === 'settings' && (
+              <div className={PAGE}>
               <SettingsView
                 onOpenAdmin={() => setIsAdminOpen(true)}
-                uiMode={uiMode}
-                onUIModeChange={(newMode) => setUiMode(newMode)}
                 onSettingsSaved={(newSources, newMaxJobs) => {
                   setActiveSources(newSources);
                   setMaxJobsPerSource(newMaxJobs);
                 }}
               />
+              </div>
             )}
           </>
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar - Only visible when user is logged in */}
-      {user && (
-        <MobileNav
-          currentTab={activeTab}
-          onSelectTab={setCurrentTab}
-          jobsCount={jobs.length}
-          uiMode={uiMode}
-        />
-      )}
-
-
-      {/* Modals */}
-      <JobDetailModal
-        job={selectedJob}
-        isOpen={Boolean(selectedJob)}
-        onClose={() => setSelectedJob(null)}
-        onStatusChange={handleStatusChange}
-        onDelete={handleDeleteJob}
-      />
+      {user && <MobileNav currentTab={activeTab} onSelectTab={setCurrentTab} counts={counts} />}
 
       <AuthModal
         isOpen={isAuthOpen}
@@ -518,20 +444,9 @@ function AppContent() {
         prefilledEmail={authModalEmail}
       />
 
-      <WaitlistModal
-        isOpen={isWaitlistOpen}
-        onClose={() => setIsWaitlistOpen(false)}
-      />
+      <WaitlistModal isOpen={isWaitlistOpen} onClose={() => setIsWaitlistOpen(false)} />
 
-      <WaitlistAdminModal
-        isOpen={isAdminOpen}
-        onClose={() => setIsAdminOpen(false)}
-      />
-
-      {/* Footer (Desktop & Tablet only) */}
-      <div className="hidden md:block">
-        <Footer />
-      </div>
+      <WaitlistAdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} />
     </div>
   );
 }

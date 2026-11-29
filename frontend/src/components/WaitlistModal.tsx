@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, CheckCircle2, Sparkles, Send, Loader2, AlertCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Send, Loader2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 interface WaitlistModalProps {
@@ -14,6 +14,15 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -54,45 +63,45 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8">
-        {/* Close Button */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="waitlist-title"
+        className="relative w-full max-w-md bg-surface border border-line rounded-lg shadow-sm overflow-hidden p-6 sm:p-8"
+      >
         <button
+          type="button"
           onClick={handleReset}
-          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          aria-label="Затвори"
+          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="w-5 h-5" />
         </button>
 
         {submitted ? (
-          <div className="text-center py-6">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-              <CheckCircle2 className="w-8 h-8 text-emerald-400" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">Заявката е приета!</h3>
-            <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              Благодарим ви! Вашата заявка за ранен достъп до <span className="text-emerald-400 font-semibold">Job-Finder v2</span> беше записана в списъка на чакащите. Ще получите потвърждение на посочения имейл.
+          <div className="py-4">
+            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-3 pr-10">Заявката е приета</h2>
+            <p className="text-base text-muted leading-relaxed mb-6">
+              Благодарим ви! Вашата заявка за ранен достъп до <span className="text-ink font-semibold">Job-Finder</span> беше записана в списъка на чакащите. Ще получите потвърждение на посочения имейл.
             </p>
             <button
+              type="button"
               onClick={handleReset}
-              className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold transition"
+              className="w-full min-h-[44px] px-4 rounded bg-accent text-on-accent text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               Затвори
             </button>
           </div>
         ) : (
           <div>
-            <div className="flex items-center gap-2 mb-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-              <Sparkles className="w-4 h-4" />
-              <span>Early Access Waitlist</span>
-            </div>
-            <h2 className="text-2xl font-bold text-white mb-2">Поискай Достъп</h2>
-            <p className="text-xs text-slate-400 mb-6 leading-relaxed">
-              Включете се в бета списъка за автономния хъб за наблюдение и AI мачинг на Agentic AI позиции.
+            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-2 pr-10">Поискай достъп</h2>
+            <p className="text-base text-muted mb-6 leading-relaxed">
+              Включете се в списъка за ранен достъп до Job-Finder.
             </p>
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
+              <div role="alert" className="mb-4 p-3 rounded border border-line bg-subtle text-ink text-sm flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
@@ -100,50 +109,53 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Две имена <span className="text-emerald-400">*</span>
+                <label htmlFor="wl-name" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+                  Две имена *
                 </label>
                 <input
+                  id="wl-name"
                   type="text"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Иван Иванов"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
+                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Имейл адрес <span className="text-emerald-400">*</span>
+                <label htmlFor="wl-email" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
+                  Имейл адрес *
                 </label>
                 <input
+                  id="wl-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ivan@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
+                  className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label htmlFor="wl-notes" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
                   Желана роля / Технологии / Бележка
                 </label>
                 <textarea
+                  id="wl-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Напр. AI Engineer, Python, LangChain, Remote позиции..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition resize-none"
+                  className="w-full px-3.5 py-2.5 rounded bg-surface border border-line text-ink placeholder:text-muted text-base focus:outline-none focus:border-ink resize-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-60 transition"
+                className="w-full mt-2 min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 {loading ? (
                   <>
@@ -153,7 +165,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Изпрати Заявка</span>
+                    <span>Изпрати заявка</span>
                   </>
                 )}
               </button>

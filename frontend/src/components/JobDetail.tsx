@@ -1,0 +1,326 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowUpRight, Check, Minus } from 'lucide-react';
+import type { Job, ApplicationStatus } from '../types';
+import { apiGenerateCoverLetter } from '../lib/api';
+
+const SOURCE_LABELS: Record<string, string> = {
+  dev_bg: 'dev.bg',
+  jobs_bg: 'jobs.bg',
+  linkedin: 'LinkedIn',
+  euremotejobs: 'EU Remote Jobs',
+  hackernews: 'Hacker News',
+};
+
+const STAGE_LABELS: Record<ApplicationStatus, string> = {
+  new: 'Нова',
+  saved: 'Запазена',
+  applied: 'Кандидатствал',
+  interview: 'Интервю',
+  offer: 'Оферта',
+  rejected: 'Отказаха ми',
+  archived: 'Архивирана',
+};
+
+const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? source;
+
+const relativeTime = (job: Job) => {
+  const t = Date.parse(job.posted_date || '') || Date.parse(job.scraped_at || '');
+  if (!t) return job.posted_date || '';
+  const minutes = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (minutes < 60) return minutes <= 1 ? 'току-що' : `преди ${minutes} мин`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `преди ${hours} ч`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return 'вчера';
+  if (days < 30) return `преди ${days} дни`;
+  return new Date(t).toLocaleDateString('bg-BG');
+};
+
+const sourceAndTime = (job: Job) => [sourceLabel(job.source), relativeTime(job)].filter(Boolean).join(' · ');
+
+const scoreTone = (score: number | null | undefined) =>
+  score == null ? 'text-muted' : score >= 80 ? 'text-accent' : score >= 60 ? 'text-ink' : 'text-muted';
+
+const barTone = (score: number) => (score >= 80 ? 'bg-accent' : score >= 60 ? 'bg-ink' : 'bg-muted');
+
+const companyLine = (job: Job) => [job.company, job.location].filter(Boolean).join(' · ');
+
+export const SourceOptions: React.FC<{ sources: string[] }> = ({ sources }) => (
+  <>
+    <option value="all">Източник: всички</option>
+    {sources.map((s) => (
+      <option key={s} value={s}>
+        Източник: {sourceLabel(s)}
+      </option>
+    ))}
+  </>
+);
+
+interface JobRowProps {
+  job: Job;
+  selected: boolean;
+  onSelect: (id: string | number) => void;
+}
+
+export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
+  const score = job.match_score ?? null;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(job.id)}
+      aria-current={selected ? 'true' : undefined}
+      className={`flex w-full items-center gap-4 border-t border-line px-4 py-3.5 text-left hover:bg-subtle ${
+        selected ? 'bg-subtle' : ''
+      }`}
+    >
+      <span className="flex w-10 flex-none flex-col gap-[7px]">
+        <span className={`font-mono text-[21px] font-semibold leading-none ${scoreTone(score)}`}>
+          {score ?? '—'}
+        </span>
+        <span aria-hidden="true" className="block h-[3px] rounded-sm bg-line">
+          {score != null && (
+            <span
+              className={`block h-[3px] rounded-sm ${barTone(score)}`}
+              style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+            />
+          )}
+        </span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-base font-bold tracking-tight">{job.title}</span>
+        <span className="truncate text-sm text-muted">{companyLine(job)}</span>
+      </span>
+      <span className="flex max-w-[40%] flex-none flex-col items-end gap-0.5 text-right">
+        {job.salary && <span className="truncate font-mono text-[13px] font-medium">{job.salary}</span>}
+        <span className="text-[13px] text-muted">{sourceAndTime(job)}</span>
+      </span>
+    </button>
+  );
+};
+
+interface JobDetailProps {
+  job: Job;
+  authToken?: string | null;
+  onStatus: (status: ApplicationStatus) => void;
+  onBack: () => void;
+}
+
+const sectionTitle = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
+const secondaryBtn =
+  'min-h-[44px] rounded border border-line px-4 font-semibold hover:bg-subtle disabled:opacity-60';
+
+export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, onBack }) => {
+  const [coverLetter, setCoverLetter] = useState<string | null>(job.cover_letter || null);
+  const [letterOpen, setLetterOpen] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [letterError, setLetterError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [showDescription, setShowDescription] = useState(false);
+
+  const score = job.match_score ?? null;
+  const stage = job.status || 'new';
+  const matched = job.matched_skills ?? [];
+  const missing = job.missing_skills ?? [];
+
+  const handleLetter = async () => {
+    setLetterOpen(true);
+    if (coverLetter || generating) return;
+    setGenerating(true);
+    setLetterError(null);
+    try {
+      const res = await apiGenerateCoverLetter(
+        { job_id: job.id, title: job.title, company: job.company, description: job.description || '' },
+        authToken
+      );
+      setCoverLetter(res.cover_letter);
+    } catch (err: unknown) {
+      setLetterError(err instanceof Error ? err.message : 'Неуспешно генериране на писмото.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!coverLetter) return;
+    try {
+      await navigator.clipboard.writeText(coverLetter);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setLetterError('Неуспешно копиране.');
+    }
+  };
+
+  return (
+    <article className="flex flex-col gap-7 p-6 sm:p-8">
+      <button
+        type="button"
+        onClick={onBack}
+        className="-ml-2 flex min-h-[44px] items-center gap-2 self-start rounded px-2 font-semibold text-muted hover:bg-subtle lg:hidden"
+      >
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+        Назад към обявите
+      </button>
+
+      <div className="flex flex-wrap items-start justify-between gap-6">
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
+          <div className={sectionTitle}>{sourceAndTime(job)}</div>
+          <h1 className="text-[32px] font-extrabold leading-tight tracking-tight [text-wrap:balance]">{job.title}</h1>
+          <div className="text-[17px] text-muted">{companyLine(job)}</div>
+          {job.salary && <div className="font-mono text-[15px] font-medium">{job.salary}</div>}
+        </div>
+        <div className="flex flex-none flex-col items-end gap-1.5">
+          <div className={`font-mono text-[60px] font-semibold leading-[0.9] tracking-tighter ${scoreTone(score)}`}>
+            {score ?? '—'}
+          </div>
+          <div className="text-[13px] text-muted">съвпадение с профила ти</div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent hover:opacity-90"
+        >
+          Отвори обявата
+          <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+        </a>
+        {stage === 'new' && (
+          <button type="button" onClick={() => onStatus('saved')} className={secondaryBtn}>
+            Запази
+          </button>
+        )}
+        {(stage === 'new' || stage === 'saved') && (
+          <button type="button" onClick={() => onStatus('applied')} className={secondaryBtn}>
+            Кандидатствах
+          </button>
+        )}
+        <button type="button" onClick={handleLetter} aria-expanded={letterOpen} className={secondaryBtn}>
+          Мотивационно писмо
+        </button>
+        {stage !== 'new' && (
+          <span className="px-2 text-sm text-muted">
+            Етап: <span className="font-semibold text-ink">{STAGE_LABELS[stage]}</span>
+          </span>
+        )}
+        {(stage === 'new' || stage === 'saved') && (
+          <button
+            type="button"
+            onClick={() => onStatus('archived')}
+            className="ml-auto min-h-[44px] rounded px-3 font-semibold text-muted hover:bg-subtle"
+          >
+            Не ме интересува
+          </button>
+        )}
+      </div>
+
+      {letterOpen && (
+        <section aria-label="Мотивационно писмо" className="flex flex-col gap-3 rounded-lg border border-line p-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={sectionTitle}>Мотивационно писмо</h2>
+            <div className="flex gap-1">
+              {coverLetter && (
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="min-h-[44px] rounded px-3 text-sm font-semibold hover:bg-subtle"
+                >
+                  {copied ? 'Копирано' : 'Копирай'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLetterOpen(false)}
+                className="min-h-[44px] rounded px-3 text-sm font-semibold text-muted hover:bg-subtle"
+              >
+                Скрий
+              </button>
+            </div>
+          </div>
+          {generating && <p className="text-sm text-muted">Пиша писмото…</p>}
+          {letterError && (
+            <p className="text-sm">
+              {letterError}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setLetterError(null);
+                  handleLetter();
+                }}
+                className="min-h-[44px] font-semibold underline underline-offset-[3px]"
+              >
+                Опитай пак
+              </button>
+            </p>
+          )}
+          {coverLetter && <Paragraphs text={coverLetter} className="max-w-[70ch] text-base leading-relaxed" />}
+        </section>
+      )}
+
+      {job.ai_summary && (
+        <div className="flex flex-col gap-2.5 border-t border-line pt-7">
+          <h2 className={sectionTitle}>Накратко</h2>
+          <p className="max-w-[62ch] text-[17px] leading-relaxed [text-wrap:pretty]">{job.ai_summary}</p>
+        </div>
+      )}
+
+      {(matched.length > 0 || missing.length > 0) && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-6">
+          {matched.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h2 className={sectionTitle}>Покриваш</h2>
+              <ul className="flex flex-col gap-1.5">
+                {matched.map((s) => (
+                  <li key={s} className="flex items-center gap-2.5 font-medium">
+                    <Check aria-hidden="true" strokeWidth={3} className="h-4 w-4 flex-none text-accent" />
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {missing.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <h2 className={sectionTitle}>Липсват ти</h2>
+              <ul className="flex flex-col gap-1.5">
+                {missing.map((s) => (
+                  <li key={s} className="flex items-center gap-2.5 text-muted">
+                    <Minus aria-hidden="true" strokeWidth={3} className="h-4 w-4 flex-none" />
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {job.description && (
+        <div className="flex flex-col gap-4 border-t border-line pt-5">
+          <button
+            type="button"
+            onClick={() => setShowDescription((v) => !v)}
+            aria-expanded={showDescription}
+            className="min-h-[44px] self-start font-semibold underline underline-offset-[3px]"
+          >
+            {showDescription ? 'Скрий описанието' : 'Покажи пълното описание'}
+          </button>
+          {showDescription && <Paragraphs text={job.description} className="max-w-[70ch] leading-relaxed" />}
+        </div>
+      )}
+    </article>
+  );
+};
+
+const Paragraphs: React.FC<{ text: string; className?: string }> = ({ text, className }) => (
+  <div className={className}>
+    {text.split('\n').map((line, i) => (
+      <React.Fragment key={i}>
+        {i > 0 && <br />}
+        {line}
+      </React.Fragment>
+    ))}
+  </div>
+);

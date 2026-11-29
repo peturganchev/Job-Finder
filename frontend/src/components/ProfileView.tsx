@@ -1,18 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   Upload,
-  Sparkles,
   Save,
   Plus,
   X,
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Briefcase,
-  User,
-  Clock,
-  Code,
-  Globe,
 } from 'lucide-react';
 import { apiParseCV } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -84,7 +78,7 @@ export const ProfileView: React.FC = () => {
 
       setStatusMsg({
         type: 'success',
-        text: `CV "${file.name}" беше анализирано успешно с Gemini AI!`,
+        text: `CV "${file.name}" беше анализирано успешно!`,
       });
     } catch (err: unknown) {
       setStatusMsg({
@@ -184,7 +178,7 @@ export const ProfileView: React.FC = () => {
 
       setStatusMsg({
         type: 'success',
-        text: 'Профилът и техническите умения бяха запазени успешно в Supabase!',
+        text: 'Профилът и техническите умения бяха запазени успешно!',
       });
     } catch (err: unknown) {
       setStatusMsg({
@@ -196,26 +190,37 @@ export const ProfileView: React.FC = () => {
     }
   };
 
+  const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
+  const inputCls =
+    'w-full bg-surface border border-line rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink';
+  const tagBox =
+    'flex flex-wrap gap-2 p-3 rounded border border-line bg-surface min-h-[50px] items-center';
+  const tagCls =
+    'inline-flex items-center gap-1.5 pl-2.5 pr-1 min-h-[32px] rounded border border-line bg-subtle text-ink text-sm font-medium';
+  const tagRemove =
+    'min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded text-muted hover:text-ink';
+  const tagInput =
+    'bg-transparent border-none text-base text-ink placeholder:text-muted outline-none w-full px-1 min-h-[32px]';
+  const addBtn =
+    'min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded border border-line bg-transparent text-ink hover:bg-subtle shrink-0';
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-200">
-      {/* Title */}
-      <div className="pb-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-4xl mx-auto space-y-8">
+      <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <User className="w-5 h-5 text-emerald-400" />
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              CV Интелигентност &amp; Профил
-            </h1>
-          </div>
-          <p className="text-xs text-slate-400">
-            Качете автобиография (PDF) за автоматично извличане на умения с Gemini AI
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
+            Профил
+          </h1>
+          <p className="text-base text-muted">
+            Качете автобиография (PDF) за автоматично извличане на умения.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={handleSaveProfile}
           disabled={saving || parsing}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50 transition"
+          className="min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {saving ? (
             <>
@@ -225,41 +230,37 @@ export const ProfileView: React.FC = () => {
           ) : (
             <>
               <Save className="w-4 h-4" />
-              <span>Запази Профила</span>
+              <span>Запази профила</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Notification Banner */}
       {statusMsg && (
         <div
-          className={`p-4 rounded-xl border flex items-center gap-2.5 text-xs ${
-            statusMsg.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-              : 'bg-red-500/10 border-red-500/30 text-red-300'
-          }`}
+          role={statusMsg.type === 'error' ? 'alert' : 'status'}
+          className="p-4 rounded border border-line bg-subtle text-ink flex items-center gap-2.5 text-sm"
         >
           {statusMsg.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" />
           )}
           <span>{statusMsg.text}</span>
         </div>
       )}
 
-      {/* Upload Box */}
-      <div className="relative p-8 rounded-2xl bg-slate-900/40 border-2 border-dashed border-slate-800 hover:border-emerald-500/50 transition-colors text-center group cursor-pointer">
+      <div className="relative p-8 rounded-lg bg-surface border border-dashed border-line hover:bg-subtle focus-within:border-ink text-center cursor-pointer">
         <input
           type="file"
           accept=".pdf"
           disabled={parsing}
           onChange={handleFileUpload}
+          aria-label="Качи CV в PDF формат"
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
         <div className="flex flex-col items-center justify-center space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
+          <div className="text-ink">
             {parsing ? (
               <Loader2 className="w-6 h-6 animate-spin" />
             ) : (
@@ -267,102 +268,98 @@ export const ProfileView: React.FC = () => {
             )}
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white mb-1">
-              {parsing ? 'Gemini AI анализира вашето CV...' : 'Качи CV в PDF формат'}
-            </h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Кликнете или плъзнете файл тук. Изкуственият интелект ще извлече автоматично вашите практически умения и години опит.
+            <h2 className="text-base font-bold text-ink mb-1">
+              {parsing ? 'Анализираме вашето CV...' : 'Качи CV в PDF формат'}
+            </h2>
+            <p className="text-sm text-muted max-w-sm mx-auto">
+              Кликнете или плъзнете файл тук. Ще извлечем автоматично вашите практически умения и години опит.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Profile Fields Form */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-6">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-          <Briefcase className="w-4 h-4 text-emerald-400" />
-          <span>Лична и Професионална Информация</span>
-        </h3>
+      <div className="p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6">
+        <h2 className={sectionLabel}>Лична и професионална информация</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Пълно Име
+            <label htmlFor="pf-name" className={`block ${sectionLabel} mb-1.5`}>
+              Пълно име
             </label>
             <input
+              id="pf-name"
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Петър Иванов"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 transition"
+              className={inputCls}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Настояща или Последна Позиция
+            <label htmlFor="pf-title" className={`block ${sectionLabel} mb-1.5`}>
+              Настояща или последна позиция
             </label>
             <input
+              id="pf-title"
               type="text"
               value={currentTitle}
               onChange={(e) => setCurrentTitle(e.target.value)}
               placeholder="Senior Software Engineer"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 transition"
+              className={inputCls}
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
-            Години Общ Професионален Опит
+          <label htmlFor="pf-years" className={`block ${sectionLabel} mb-1.5`}>
+            Години общ професионален опит
           </label>
           <div className="flex items-center gap-3">
-            <Clock className="w-4 h-4 text-slate-500" />
             <input
+              id="pf-years"
               type="number"
               min={0}
               max={50}
               value={experienceYears}
               onChange={(e) => setExperienceYears(Number(e.target.value))}
-              className="w-28 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-emerald-500 transition"
+              className={`${inputCls} w-28 font-mono`}
             />
-            <span className="text-xs text-slate-400">години</span>
+            <span className="text-base text-muted">години</span>
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
-            Кратко Професионално Резюме (Summary)
+          <label htmlFor="pf-summary" className={`block ${sectionLabel} mb-1.5`}>
+            Кратко професионално резюме
           </label>
           <textarea
+            id="pf-summary"
             rows={3}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Опитен инженер с фокус върху Agentic AI системи, LLM orchestration и Python..."
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500 transition resize-none leading-relaxed"
+            className="w-full bg-surface border border-line rounded px-3.5 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none focus:border-ink resize-none leading-relaxed"
           />
         </div>
 
-        {/* Technical Skills Tags */}
-        <div className="pt-4 border-t border-slate-800/80 space-y-3">
+        <div className="pt-4 border-t border-line space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Code className="w-4 h-4 text-emerald-400" />
-              <span>Технически Умения ({skills.length})</span>
+            <label htmlFor="pf-skill" className={sectionLabel}>
+              Технически умения (<span className="font-mono">{skills.length}</span>)
             </label>
-            <span className="text-[11px] text-slate-500">Натиснете Enter за добавяне</span>
+            <span className="text-sm text-muted">Натиснете Enter за добавяне</span>
           </div>
 
-          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 min-h-[50px] items-center">
+          <div className={tagBox}>
             {skills.map((skill) => (
-              <span
-                key={skill}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium"
-              >
+              <span key={skill} className={tagCls}>
                 <span>{skill}</span>
                 <button
+                  type="button"
                   onClick={() => handleRemoveSkill(skill)}
-                  className="hover:text-white transition"
+                  className={tagRemove}
+                  aria-label={`Премахни ${skill}`}
                   title="Премахни"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -372,6 +369,7 @@ export const ProfileView: React.FC = () => {
 
             <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
               <input
+                id="pf-skill"
                 type="text"
                 value={newSkill}
                 onChange={(e) => setNewSkill(e.target.value)}
@@ -383,28 +381,27 @@ export const ProfileView: React.FC = () => {
                     addSkillsList(text);
                   }
                 }}
-                placeholder="+ Добави умение или пейстни със запетаи..."
-                className="bg-transparent border-none text-xs text-white placeholder-slate-500 outline-none w-full px-1"
+                placeholder="Добави умение или пейстни със запетаи..."
+                className={tagInput}
               />
               {newSkill.trim() && (
                 <button
                   type="button"
                   onClick={handleAddSkill}
-                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 transition shrink-0"
+                  aria-label="Добави умение"
+                  className={addBtn}
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-4 h-4" />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* Target Roles Tags with Presets from profile.yaml */}
-        <div className="pt-4 border-t border-slate-800/80 space-y-3">
+        <div className="pt-4 border-t border-line space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-teal-400" />
-              <span>Търсени Роли ({targetRoles.length})</span>
+            <label htmlFor="pf-role" className={sectionLabel}>
+              Търсени роли (<span className="font-mono">{targetRoles.length}</span>)
             </label>
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -418,7 +415,7 @@ export const ProfileView: React.FC = () => {
                   key={rolePreset}
                   type="button"
                   onClick={() => addRolesList(rolePreset)}
-                  className="text-[10px] px-2 py-0.5 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-300 hover:bg-teal-500/20 hover:text-white transition"
+                  className="min-h-[44px] px-2.5 rounded border border-line bg-transparent text-sm text-ink hover:bg-subtle"
                 >
                   + {rolePreset}
                 </button>
@@ -426,17 +423,16 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 min-h-[50px] items-center">
+          <div className={tagBox}>
             {targetRoles.map((role) => (
-              <span
-                key={role}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-300 text-xs font-medium"
-              >
+              <span key={role} className={tagCls}>
                 <span>{role}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveRole(role)}
-                  className="hover:text-white transition"
+                  className={tagRemove}
+                  aria-label={`Премахни ${role}`}
+                  title="Премахни"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -445,6 +441,7 @@ export const ProfileView: React.FC = () => {
 
             <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
               <input
+                id="pf-role"
                 type="text"
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value)}
@@ -456,39 +453,38 @@ export const ProfileView: React.FC = () => {
                     addRolesList(text);
                   }
                 }}
-                placeholder="+ Добави роля или пейстни със запетаи..."
-                className="bg-transparent border-none text-xs text-white placeholder-slate-500 outline-none w-full px-1"
+                placeholder="Добави роля или пейстни със запетаи..."
+                className={tagInput}
               />
               {newRole.trim() && (
                 <button
                   type="button"
                   onClick={handleAddRole}
-                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-teal-400 transition shrink-0"
+                  aria-label="Добави роля"
+                  className={addBtn}
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-4 h-4" />
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* Languages Tags */}
-        <div className="pt-4 border-t border-slate-800/80 space-y-3">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <Globe className="w-4 h-4 text-indigo-400" />
-            <span>Говорими Езици ({languages.length})</span>
+        <div className="pt-4 border-t border-line space-y-3">
+          <label htmlFor="pf-lang" className={`block ${sectionLabel}`}>
+            Говорими езици (<span className="font-mono">{languages.length}</span>)
           </label>
 
-          <div className="flex flex-wrap gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800 min-h-[50px] items-center">
+          <div className={tagBox}>
             {languages.map((lang) => (
-              <span
-                key={lang}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-medium"
-              >
+              <span key={lang} className={tagCls}>
                 <span>{lang}</span>
                 <button
+                  type="button"
                   onClick={() => handleRemoveLanguage(lang)}
-                  className="hover:text-white transition"
+                  className={tagRemove}
+                  aria-label={`Премахни ${lang}`}
+                  title="Премахни"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -497,19 +493,22 @@ export const ProfileView: React.FC = () => {
 
             <div className="flex items-center gap-1.5">
               <input
+                id="pf-lang"
                 type="text"
                 value={newLanguage}
                 onChange={(e) => setNewLanguage(e.target.value)}
                 onKeyDown={handleAddLanguage}
-                placeholder="+ Добави език..."
-                className="bg-transparent border-none text-xs text-white placeholder-slate-500 outline-none w-32 px-1"
+                placeholder="Добави език..."
+                className={`${tagInput} w-36`}
               />
               {newLanguage.trim() && (
                 <button
+                  type="button"
                   onClick={handleAddLanguage}
-                  className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-400 transition"
+                  aria-label="Добави език"
+                  className={addBtn}
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-4 h-4" />
                 </button>
               )}
             </div>

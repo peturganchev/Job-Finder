@@ -53,6 +53,7 @@ class Job(BaseModel):
     # Нотификация
     notified: bool = False
     notified_at: Optional[str] = None
+    updated_at: Optional[str] = None  # last change of the user's status/analysis (user_jobs)
 
     class Config:
         use_enum_values = True

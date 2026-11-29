@@ -1,19 +1,5 @@
 import React, { useState } from 'react';
-import {
-  TrendingUp,
-  Code,
-  CheckCircle,
-  Globe,
-  Sparkles,
-  RefreshCw,
-  Compass,
-  FileText,
-  Loader2,
-  Info,
-  Clock,
-  Trash2,
-  ShieldCheck,
-} from 'lucide-react';
+import { RefreshCw, Loader2, Trash2 } from 'lucide-react';
 import type { MarketStats, Job } from '../types';
 import { apiFetchMarketReport } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -27,7 +13,7 @@ interface InsightsViewProps {
 
 const REPORT_STORAGE_PREFIX = 'jobfinder_v2_ai_market_report';
 
-/** The 5 active scraping portals in Job-Finder v2 */
+/** The 5 active scraping portals  */
 const SUPPORTED_PORTALS = [
   { id: 'dev.bg', name: 'dev.bg' },
   { id: 'jobs.bg', name: 'jobs.bg' },
@@ -129,25 +115,24 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   ).length;
   const remotePercentage = totalAnalyzed > 0 ? Math.round((remoteJobsCount / Math.max(1, jobs.length)) * 100) : 45;
 
+  const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
+  const card = 'p-5 sm:p-6 rounded-lg bg-surface border border-line';
+  const avgScore = stats?.avg_match_score || 78.5;
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="pb-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-8">
+      <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <TrendingUp className="w-5 h-5 text-emerald-400" />
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              Пазарен Анализ &amp; AI Тенденции
-            </h1>
-          </div>
-          <p className="text-xs text-slate-400">
-            Реални пазарни изисквания и статистика, извлечени от активните обяви за AI/ML роли
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
+            Анализ
+          </h1>
+          <p className="text-base text-muted">
+            Пазарни изисквания и статистика от активните обяви за AI/ML роли.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          {/* Deduplication Toggle */}
-          <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300 bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-800 hover:border-slate-700 transition select-none">
+          <label className="flex items-center gap-2 cursor-pointer text-sm text-ink min-h-[44px] px-3 rounded border border-line bg-transparent select-none">
             <input
               type="checkbox"
               checked={deduplicate}
@@ -156,18 +141,16 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 setDeduplicate(val);
                 onRefreshStats(val);
               }}
-              className="rounded border-slate-700 text-emerald-500 focus:ring-0"
+              className="w-4 h-4"
             />
-            <span className="flex items-center gap-1.5 font-medium">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Без дубликати (фирма + длъжност)</span>
-            </span>
+            <span className="font-medium">Без дубликати (фирма + длъжност)</span>
           </label>
 
           <button
+            type="button"
             onClick={() => onRefreshStats(deduplicate)}
             disabled={loadingStats}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-2 transition disabled:opacity-50"
+            className="min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold flex items-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
             <span>{loadingStats ? 'Анализиране...' : 'Обнови статистиката'}</span>
@@ -175,119 +158,99 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         </div>
       </div>
 
-      {/* Data Source Explanation Callout */}
-      <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-start gap-3 text-xs text-slate-300">
-        <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-        <div>
-          <span className="font-bold text-white">Произход и източник на данните: </span>
-          Всички показани метрики се изчисляват динамично от реалните обяви (общо{' '}
-          <span className="text-emerald-400 font-bold">{totalAnalyzed} позиции</span>
-          {deduplicate ? ' след премахване на дублиращи се обяви' : ' включително всички дубликати'}
-          ), обходени от порталите <span className="font-mono text-slate-200">dev.bg, jobs.bg, LinkedIn, EU Remote Jobs и Hacker News</span> и съхранени в базата данни на Supabase.
-        </div>
-      </div>
+      <p className="text-sm text-muted">
+        Метриките се изчисляват от реалните обяви (общо{' '}
+        <span className="font-mono text-ink font-semibold">{totalAnalyzed}</span> позиции
+        {deduplicate ? ' след премахване на дублиращи се обяви' : ' включително всички дубликати'}
+        ) от dev.bg, jobs.bg, LinkedIn, EU Remote Jobs и Hacker News.
+      </p>
 
-      {/* Top Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-slate-900/50 border border-slate-800/80">
-          <span className="text-xs text-slate-400">
-            {deduplicate ? 'Уникални анализирани позиции' : 'Общо анализирани позиции'}
+        <div className={card}>
+          <span className={sectionLabel}>
+            {deduplicate ? 'Уникални позиции' : 'Общо позиции'}
           </span>
-          <div className="text-3xl font-extrabold text-white mt-1">
+          <div className="text-3xl font-extrabold font-mono text-ink mt-2">
             {totalAnalyzed}
           </div>
-          <span className="text-[11px] text-emerald-400 flex items-center gap-1 mt-1 font-medium">
-            <CheckCircle className="w-3.5 h-3.5" /> {deduplicate ? 'Дедуплициран каталог' : 'Пълен каталог'}
+          <span className="text-sm text-muted block mt-1">
+            {deduplicate ? 'Дедуплициран каталог' : 'Пълен каталог'}
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/50 border border-slate-800/80">
-          <span className="text-xs text-slate-400">Среден AI Мач рейтинг</span>
-          <div className="text-3xl font-extrabold text-emerald-400 mt-1">
-            {stats?.avg_match_score || 78.5}%
+        <div className={card}>
+          <span className={sectionLabel}>Среден рейтинг на съвпадение</span>
+          <div className={`text-3xl font-extrabold font-mono mt-2 ${avgScore >= 80 ? 'text-accent' : 'text-ink'}`}>
+            {avgScore}%
           </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">
-            Оценени спрямо Agentic AI профил
+          <span className="text-sm text-muted mt-1 block">
+            Оценени спрямо вашия профил
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/50 border border-slate-800/80">
-          <span className="text-xs text-slate-400">Най-търсена технология</span>
-          <div className="text-3xl font-extrabold text-teal-400 mt-1">
+        <div className={card}>
+          <span className={sectionLabel}>Най-търсена технология</span>
+          <div className="text-3xl font-extrabold text-ink mt-2">
             {stats?.top_skills?.[0]?.skill || 'Python'}
           </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">
-            Присъства в {stats?.top_skills?.[0]?.percentage || 85}% от обявите
+          <span className="text-sm text-muted mt-1 block">
+            Присъства в <span className="font-mono">{stats?.top_skills?.[0]?.percentage || 85}%</span> от обявите
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-slate-900/50 border border-slate-800/80">
-          <span className="text-xs text-slate-400">Дистанционни (Remote) роли</span>
-          <div className="text-3xl font-extrabold text-indigo-400 mt-1">
+        <div className={card}>
+          <span className={sectionLabel}>Дистанционни роли</span>
+          <div className="text-3xl font-extrabold font-mono text-ink mt-2">
             {remotePercentage}%
           </div>
-          <span className="text-[11px] text-slate-400 mt-1 block">
-            {remoteJobsCount} дистанционни позиции
+          <span className="text-sm text-muted mt-1 block">
+            <span className="font-mono">{remoteJobsCount}</span> дистанционни позиции
           </span>
         </div>
       </div>
 
-      {/* Top 15 Technologies Frequency Bar Chart */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Code className="w-4 h-4 text-emerald-400" />
-              <span>Топ 15 Най-Търсени Технологии на Пазара</span>
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Честота на споменаване в извлечените обяви за AI/ML роли
-            </p>
-          </div>
-          <div className="text-xs font-mono px-2.5 py-1 rounded bg-slate-950 border border-slate-800 text-emerald-400">
-            Live Extraction
-          </div>
+      <section className="p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6">
+        <div>
+          <h2 className={sectionLabel}>Топ 15 най-търсени технологии</h2>
+          <p className="text-sm text-muted mt-1">
+            Честота на споменаване в извлечените обяви за AI/ML роли
+          </p>
         </div>
 
         <div className="space-y-3.5">
           {stats?.top_skills && stats.top_skills.length > 0 ? (
             stats.top_skills.map((item, idx) => (
               <div key={item.skill} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-slate-200 flex items-center gap-2">
-                    <span className="text-slate-600 font-mono text-[11px]">#{idx + 1}</span>
+                <div className="flex justify-between text-sm">
+                  <span className="font-semibold text-ink flex items-center gap-2">
+                    <span className="text-muted font-mono text-xs">#{idx + 1}</span>
                     <span>{item.skill}</span>
                   </span>
-                  <span className="text-slate-400 font-mono text-[11px]">
+                  <span className="text-muted font-mono text-xs">
                     {item.count} обяви ({item.percentage}%)
                   </span>
                 </div>
-                <div className="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800/80">
+                <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-indigo-400 rounded-full transition-all duration-700"
+                    className="h-full bg-ink rounded-full"
                     style={{ width: `${Math.min(100, Math.max(4, item.percentage))}%` }}
                   />
                 </div>
               </div>
             ))
           ) : (
-            <div className="py-8 text-center text-xs text-slate-500">
+            <div className="py-8 text-center text-base text-muted">
               Статистиката се зарежда...
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Distribution by Portal & Remote vs Bulgaria */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* All Supported Portals Distribution */}
-        <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-4">
+        <section className="p-6 rounded-lg bg-surface border border-line space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-emerald-400" />
-              <span>Разпределение по Портали (Всички)</span>
-            </h3>
-            <span className="text-[11px] text-slate-500 font-mono">
+            <h2 className={sectionLabel}>Разпределение по портали</h2>
+            <span className="text-xs text-muted font-mono">
               {SUPPORTED_PORTALS.length} портала
             </span>
           </div>
@@ -297,19 +260,13 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               const cnt = portalCounts[portal.id] || 0;
               const pct = totalAnalyzed > 0 ? Math.round((cnt / totalAnalyzed) * 100) : 0;
               return (
-                <div key={portal.id} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 min-w-[120px]">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
-                    <span className="text-slate-300 font-medium">{portal.name}</span>
-                  </div>
+                <div key={portal.id} className="flex items-center justify-between text-sm">
+                  <span className="text-ink font-medium min-w-[120px]">{portal.name}</span>
                   <div className="flex items-center gap-3 flex-1 justify-end">
-                    <div className="w-24 sm:w-32 bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-                      <div
-                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
+                    <div className="w-24 sm:w-32 bg-subtle h-2 rounded-full overflow-hidden">
+                      <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
                     </div>
-                    <span className="text-slate-400 font-mono w-16 text-right">
+                    <span className="text-muted font-mono text-xs w-16 text-right">
                       {cnt} ({pct}%)
                     </span>
                   </div>
@@ -317,72 +274,62 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Location & Work Mode */}
-        <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <Compass className="w-4 h-4 text-teal-400" />
-            <span>Локация &amp; Работен Режим</span>
-          </h3>
+        <section className="p-6 rounded-lg bg-surface border border-line space-y-4">
+          <h2 className={sectionLabel}>Локация и работен режим</h2>
           <div className="space-y-3 pt-1">
             <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300">Remote (Дистанционно)</span>
-                <span className="text-teal-400 font-mono">{remotePercentage}%</span>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="text-ink">Remote (дистанционно)</span>
+                <span className="text-ink font-mono">{remotePercentage}%</span>
               </div>
-              <div className="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
-                <div className="h-full bg-teal-400" style={{ width: `${remotePercentage}%` }} />
+              <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
+                <div className="h-full bg-ink" style={{ width: `${remotePercentage}%` }} />
               </div>
             </div>
             <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300">София / България (Onsite &amp; Hybrid)</span>
-                <span className="text-indigo-400 font-mono">{100 - remotePercentage}%</span>
+              <div className="flex justify-between text-sm mb-1">
+                <span className="text-ink">София / България (Onsite и Hybrid)</span>
+                <span className="text-ink font-mono">{100 - remotePercentage}%</span>
               </div>
-              <div className="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
-                <div className="h-full bg-indigo-400" style={{ width: `${100 - remotePercentage}%` }} />
+              <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
+                <div className="h-full bg-muted" style={{ width: `${100 - remotePercentage}%` }} />
               </div>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* AI Market Report Generator with localStorage Persistence */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-6">
+      <section className="p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-teal-400" />
-            <div>
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <span>AI Синтезиран Пазарен Доклад</span>
-                {report && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-sans font-semibold">
-                    Запазен
-                  </span>
-                )}
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Генерира задълбочен анализ на изискванията, технологиите и заплатите с Google Gemini
-              </p>
-            </div>
+          <div>
+            <h2 className={sectionLabel}>
+              Пазарен доклад{report ? ' · запазен' : ''}
+            </h2>
+            <p className="text-sm text-muted mt-1">
+              Задълбочен анализ на изискванията, технологиите и заплатите
+            </p>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto">
             {report && (
               <button
+                type="button"
                 onClick={handleClearReport}
-                className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-red-400 border border-slate-800 transition"
+                aria-label="Изчисти запазения доклад"
                 title="Изчисти запазения доклад"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded border border-line bg-transparent text-muted hover:text-ink hover:bg-subtle"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
             )}
 
             <button
+              type="button"
               onClick={handleGenerateReport}
               disabled={loadingReport}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-on-accent font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50 transition shrink-0"
+              className="min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center gap-2 disabled:opacity-50 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               {loadingReport ? (
                 <>
@@ -390,36 +337,32 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                   <span>Генериране...</span>
                 </>
               ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{report ? '🔄 Обнови Доклада' : 'Генерирай Доклад'}</span>
-                </>
+                <span>{report ? 'Обнови доклада' : 'Генерирай доклад'}</span>
               )}
             </button>
           </div>
         </div>
 
         {reportGeneratedAt && (
-          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono">
-            <Clock className="w-3.5 h-3.5 text-teal-400" />
-            <span>
-              Последно генериран: {new Date(reportGeneratedAt).toLocaleString('bg-BG')} (Запазен в браузъра)
-            </span>
+          <div className="text-sm text-muted">
+            Последно генериран:{' '}
+            <span className="font-mono">{new Date(reportGeneratedAt).toLocaleString('bg-BG')}</span>{' '}
+            (запазен в браузъра)
           </div>
         )}
 
         {reportError && (
-          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+          <div role="alert" className="p-3.5 rounded border border-line bg-subtle text-ink text-sm">
             {reportError}
           </div>
         )}
 
         {report && (
-          <div className="p-5 rounded-xl bg-slate-950 border border-slate-800 text-xs leading-relaxed text-slate-200 space-y-3 font-mono whitespace-pre-wrap max-h-96 overflow-y-auto">
+          <div className="p-5 rounded border border-line bg-bg text-sm leading-relaxed text-ink space-y-3 font-mono whitespace-pre-wrap max-h-96 overflow-y-auto">
             {report}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

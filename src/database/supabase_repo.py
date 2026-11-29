@@ -307,6 +307,7 @@ class SupabaseRepository:
                 job_data["matched_skills"] = item.get("matched_skills") or []
                 job_data["missing_skills"] = item.get("missing_skills") or []
                 job_data["cover_letter"] = item.get("cover_letter")
+                job_data["updated_at"] = item.get("updated_at")
                 
                 if source and job_data.get("source") != source:
                     continue
@@ -504,6 +505,7 @@ class SupabaseRepository:
             cover_letter=data.get("cover_letter"),
             notified=bool(data.get("notified", False)),
             notified_at=data.get("notified_at"),
+            updated_at=data.get("updated_at"),
         )
 
     def upsert_jobs_bg(self, items: List[Dict[str, Any]]) -> int:

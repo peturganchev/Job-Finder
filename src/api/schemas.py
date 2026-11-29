@@ -28,6 +28,7 @@ class JobResponse(BaseModel):
     cover_letter: Optional[str] = None
     notified: Optional[bool] = False
     notified_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
     class Config:
         from_attributes = True
