@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Job, ApplicationStatus } from '../types';
-import { apiStartSearch, apiGetSearchStatus, apiUpdateSettings } from '../lib/api';
+import { apiStartSearch, apiGetSearchStatus, apiUpdateSettings, apiGetSettings } from '../lib/api';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { AiKeywordHelper } from './AiKeywordHelper';
 import { useToast } from '../context/ToastContext';
 import { JobDetail, JobRow, SourceOptions } from './JobDetail';
 
@@ -73,6 +76,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
   onDelete,
 }) => {
   const { showSuccess, showError } = useToast();
+  const { user } = useAuth();
+  const [helperOpen, setHelperOpen] = useState(false);
+  const [profile, setProfile] = useState<{ current_title?: string; current_skills?: string[] }>({});
 
   const [tags, setTags] = useState<string[]>(loadTags);
   const [input, setInput] = useState('');
@@ -148,6 +154,43 @@ export const JobsView: React.FC<JobsViewProps> = ({
     return next;
   };
 
+  const openHelper = () => {
+    setHelperOpen(true);
+    if (!user) return;
+    supabase
+      .from('user_settings')
+      .select('profile_data')
+      .eq('user_id', user.id)
+      .limit(1)
+      .then(({ data }) => {
+        const p = data?.[0]?.profile_data;
+        if (p) setProfile({ current_title: p.current_title, current_skills: p.current_skills });
+      });
+  };
+
+  const handleHelperAdd = async (keywords: string[], excludeTitles: string[]) => {
+    const merge = (base: string[], extra: string[]) => {
+      const out = [...base];
+      extra.forEach((t) => {
+        if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+      });
+      return out;
+    };
+    const merged = merge(tags, keywords);
+    saveTags(merged);
+    try {
+      const payload: { search_keywords: string[]; blacklist_title?: string[] } = { search_keywords: merged };
+      if (excludeTitles.length > 0) {
+        const current = await apiGetSettings(authToken);
+        payload.blacklist_title = merge(current.blacklist_title || [], excludeTitles);
+      }
+      await apiUpdateSettings(payload, authToken);
+      showSuccess('Добавих избраните предложения.');
+    } catch {
+      showError('Думите са добавени, но не успях да ги запиша в профила.');
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
@@ -167,7 +210,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
     if (scanning) return;
     const keywords = input.trim() ? addTags(input) : tags;
     if (keywords.length === 0) {
-      setStatusLine('Добави поне една ключова дума (напр. длъжност или технология), за да сканираш.');
+      setStatusLine('Добави поне една ключова дума (напр. длъжност или технология), за да сканираш, или поискай помощ от AI.');
       document.getElementById('jobs-keywords')?.focus();
       return;
     }
@@ -338,13 +381,37 @@ export const JobsView: React.FC<JobsViewProps> = ({
         >
           {scanning ? `Сканирам… ${progress}%` : 'Сканирай за нови обяви'}
         </button>
+        <button
+          type="button"
+          onClick={openHelper}
+          className="min-h-[48px] rounded-lg border border-muted/70 bg-surface px-5 font-bold text-ink hover:bg-subtle"
+        >
+          Помощ от AI
+        </button>
       </div>
 
       {statusLine && (
-        <p role="status" className="flex-none truncate text-sm text-muted">
-          {statusLine}
+        <p role="status" className="flex flex-none items-center gap-3 text-sm text-muted">
+          <span className="truncate">{statusLine}</span>
+          {tags.length === 0 && !scanning && (
+            <button
+              type="button"
+              onClick={openHelper}
+              className="min-h-[44px] flex-none font-semibold text-ink underline underline-offset-[3px]"
+            >
+              Помощ от AI
+            </button>
+          )}
         </p>
       )}
+
+      <AiKeywordHelper
+        open={helperOpen}
+        onClose={() => setHelperOpen(false)}
+        authToken={authToken}
+        profile={profile}
+        onAdd={handleHelperAdd}
+      />
 
       <div className="flex flex-none flex-wrap items-center gap-2">
         <button type="button" aria-pressed={onlyRemote} onClick={() => setOnlyRemote((v) => !v)} className={toggleClass(onlyRemote)}>

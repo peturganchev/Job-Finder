@@ -14,9 +14,12 @@ from src.api.schemas import (
     CVTextParseRequest,
     CoverLetterRequest,
     CoverLetterResponse,
+    KeywordSuggestRequest,
+    KeywordSuggestResponse,
 )
 from src.api.dependencies import get_repo, get_analyzer, get_current_user_required
 from src.intelligence.cv_parser import CVAIExtractor
+from src.intelligence.keyword_advisor import suggest_keywords
 
 router = APIRouter()
 
@@ -229,3 +232,24 @@ def generate_cover_letter(
         cover_letter=letter,
         success=True
     )
+
+
+@router.post("/suggest-keywords", response_model=KeywordSuggestResponse, summary="AI-suggested search keywords", dependencies=[Depends(rate_limit("keyword_helper", 60, 3600))])
+def suggest_search_keywords(
+    payload: KeywordSuggestRequest,
+    analyzer = Depends(get_analyzer),
+):
+    if analyzer is None or not analyzer.is_configured():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Добави Gemini ключ в Настройки, за да ползваш помощта от AI.")
+    profile = analyzer.profile or None
+    answers = {k: v.strip() if isinstance(v, str) else v for k, v in payload.model_dump().items() if v}
+    if not any(answers.get(k) for k in ("current_role", "goal", "likes")) and not profile:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Попълни поне един въпрос или качи CV в Профил.")
+    try:
+        result = suggest_keywords(analyzer, answers, profile)
+    except Exception as e:
+        print(f"⚠️ suggest-keywords error: {e}")
+        result = {}
+    if not result.get("keywords"):
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="AI не успя да предложи ключови думи. Опитай пак.")
+    return KeywordSuggestResponse(**result)

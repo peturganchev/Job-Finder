@@ -72,3 +72,23 @@ export interface UserSettings {
   theme?: UITheme;
 }
 
+export interface KeywordHelperAnswers {
+  current_role?: string;
+  experience?: '0-1' | '1-3' | '3-5' | '5-10' | '10+';
+  goal?: string;
+  likes?: string;
+  avoid?: string;
+  work_mode?: 'remote' | 'hybrid' | 'office' | 'any';
+  city?: string;
+}
+
+export interface KeywordSuggestion {
+  text: string;
+  reason: string;
+}
+
+export interface KeywordHelperResponse {
+  keywords: KeywordSuggestion[];
+  exclude_titles: KeywordSuggestion[];
+}
+

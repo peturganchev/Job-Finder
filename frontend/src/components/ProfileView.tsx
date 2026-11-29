@@ -11,6 +11,7 @@ import {
 import { apiParseCV } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { AiKeywordHelper } from './AiKeywordHelper';
 
 export const ProfileView: React.FC = () => {
   const { user, session } = useAuth();
@@ -21,6 +22,7 @@ export const ProfileView: React.FC = () => {
   const [experienceYears, setExperienceYears] = useState<number>(3);
   const [skills, setSkills] = useState<string[]>([]);
   const [targetRoles, setTargetRoles] = useState<string[]>([]);
+  const [helperOpen, setHelperOpen] = useState(false);
   const [languages, setLanguages] = useState<string[]>([]);
 
   // Tag inputs
@@ -404,6 +406,13 @@ export const ProfileView: React.FC = () => {
               Търсени роли (<span className="font-mono">{targetRoles.length}</span>)
             </label>
             <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setHelperOpen(true)}
+                className="min-h-[44px] px-2.5 rounded border border-muted/70 bg-surface text-sm font-semibold text-ink hover:bg-subtle"
+              >
+                Помощ от AI
+              </button>
               {[
                 'Agentic AI Engineer',
                 'AI Engineer',
@@ -515,6 +524,15 @@ export const ProfileView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <AiKeywordHelper
+        open={helperOpen}
+        onClose={() => setHelperOpen(false)}
+        authToken={session?.access_token}
+        profile={{ current_title: currentTitle, current_skills: skills }}
+        showExclude={false}
+        onAdd={(keywords) => setTargetRoles((prev) => Array.from(new Set([...prev, ...keywords])))}
+      />
     </div>
   );
 };

@@ -2,7 +2,7 @@
 Pydantic v2 schemas for Job-Finder v2 REST API.
 Defines strict request and response schemas for all endpoints.
 """
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Union, Literal
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
@@ -236,3 +236,23 @@ class BackfillBatchRequest(BaseModel):
 
 
 
+
+
+class KeywordSuggestRequest(BaseModel):
+    current_role: Optional[str] = Field(default=None, max_length=200)
+    experience: Optional[Literal["0-1", "1-3", "3-5", "5-10", "10+"]] = None
+    goal: Optional[str] = Field(default=None, max_length=1000)
+    likes: Optional[str] = Field(default=None, max_length=500)
+    avoid: Optional[str] = Field(default=None, max_length=500)
+    work_mode: Optional[Literal["remote", "hybrid", "office", "any"]] = None
+    city: Optional[str] = Field(default=None, max_length=100)
+
+
+class KeywordSuggestion(BaseModel):
+    text: str
+    reason: str = ""
+
+
+class KeywordSuggestResponse(BaseModel):
+    keywords: List[KeywordSuggestion] = Field(default_factory=list, max_length=10)
+    exclude_titles: List[KeywordSuggestion] = Field(default_factory=list, max_length=5)

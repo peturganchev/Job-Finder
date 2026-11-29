@@ -2,7 +2,7 @@
  * API client library for Job-Finder v2 FastAPI backend.
  */
 import { API_BASE_URL, supabase } from './supabase';
-import type { Job, MarketStats } from '../types';
+import type { Job, MarketStats, KeywordHelperAnswers, KeywordHelperResponse } from '../types';
 
 export interface JobListResponse {
   jobs: Job[];
@@ -249,6 +249,28 @@ export async function apiStartSearch(
     throw new Error(errorMsg);
   }
 
+  return res.json();
+}
+
+/** Ask the AI helper for keyword suggestions */
+export async function apiSuggestKeywords(
+  answers: KeywordHelperAnswers,
+  token?: string | null
+): Promise<KeywordHelperResponse> {
+  const url = `${API_BASE_URL}/api/cv/suggest-keywords`;
+  const res = await fetchWithColdStartRetry(
+    url,
+    { method: 'POST', headers: getHeaders(token), body: JSON.stringify(answers) },
+    2,
+    2000
+  );
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    let errorMsg = `HTTP ${res.status}: Помощта от AI не успя`;
+    if (typeof data?.detail === 'string') errorMsg = data.detail;
+    else if (Array.isArray(data?.detail)) errorMsg = data.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+    throw new Error(errorMsg);
+  }
   return res.json();
 }
 
