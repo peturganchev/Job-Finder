@@ -5,59 +5,48 @@ import plugin from 'tailwindcss/plugin';
 /**
  * Theme system
  * ------------
- * The UI uses plain `slate-*`, `white` and accent classes everywhere. Instead of adding
- * `dark:` variants to every element, those palettes read CSS variables that are swapped by
- * the `theme-dark` / `theme-light` class on <html>. Opacity modifiers keep working
- * (e.g. `bg-slate-900/60`) thanks to the `rgb(var(--x) / <alpha-value>)` format.
+ * Semantic tokens (bg, surface, ink, muted, line, subtle, accent, on-accent) are CSS variables
+ * swapped by the `theme-light` / `theme-dark` class on <html>. Use them for all new UI
+ * (`bg-surface`, `text-muted`, `border-line`, …). Opacity modifiers work (`bg-ink/10`).
+ *
+ * Legacy `slate-*` / `white` classes are mapped onto the same tokens so older screens follow
+ * the theme until they are restyled; don't use them in new code.
  */
-
-const SLATE_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
-
-// 🌌 Midnight Aurora — indigo-tinted night blue (default)
-const DARK = {
-  'app-bg': '#070B17',
-  white: '#FFFFFF',
-  slate: {
-    50: '#F1F5FB', 100: '#E6ECF5', 200: '#CBD5E6', 300: '#A9B6CC', 400: '#8292AD',
-    500: '#5E6E8A', 600: '#435270', 700: '#313E5A', 800: '#222D45', 900: '#141C30', 950: '#0B1121',
+const THEMES = {
+  light: {
+    bg: '#CFE3F7', surface: '#EAF3FC', ink: '#10203A', muted: '#45546F',
+    line: '#A9C8E8', subtle: '#BCD6F1', accent: '#B02E12', 'on-accent': '#EAF3FC',
+  },
+  dark: {
+    bg: '#0E1E19', surface: '#142821', ink: '#F1EBD0', muted: '#9DB0A4',
+    line: '#24392F', subtle: '#1B3229', accent: '#F2D34B', 'on-accent': '#0E1E19',
   },
 };
+const TOKENS = Object.keys(THEMES.light);
 
-// 🌊 Seafoam — soft mint surfaces, deep teal ink (inverted slate scale)
-const LIGHT = {
-  'app-bg': '#DDEFE8',
-  white: '#0B2220',
-  slate: {
-    50: '#0C2422', 100: '#15312F', 200: '#234644', 300: '#335A58', 400: '#4C7470',
-    500: '#66918A', 600: '#8FB8AB', 700: '#B7D8CC', 800: '#D3E9E1', 900: '#EDF7F3', 950: '#F6FBF9',
-  },
+// Legacy slate step -> token (both themes; the old light theme was an inverted slate scale)
+const SLATE_TO_TOKEN = {
+  50: 'ink', 100: 'ink', 200: 'ink', 300: 'ink', 400: 'muted', 500: 'muted',
+  600: 'line', 700: 'line', 800: 'subtle', 900: 'surface', 950: 'bg',
 };
 
-// Accent shades used as text/badges. In the light theme they map to darker tones for contrast.
+// Legacy accent text shades (until every screen is restyled). Light theme uses darker tones.
 const ACCENTS = ['emerald', 'teal', 'red', 'amber', 'indigo', 'blue', 'purple', 'rose', 'sky'];
 const ACCENT_STEPS = [200, 300, 400];
 const LIGHT_ACCENT_MAP = { 200: 800, 300: 700, 400: 600 };
 
 const toRgb = (hex) => {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  const n = parseInt(hex.replace('#', ''), 16);
   return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
 };
-
 const cssVar = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
-const buildVars = (palette, light) => {
-  const vars = {
-    '--app-bg': toRgb(palette['app-bg']),
-    '--white': toRgb(palette.white),
-  };
-  SLATE_STEPS.forEach((s) => {
-    vars[`--slate-${s}`] = toRgb(palette.slate[s]);
-  });
-  ACCENTS.forEach((name) => {
+const buildVars = (name) => {
+  const vars = Object.fromEntries(TOKENS.map((t) => [`--${t}`, toRgb(THEMES[name][t])]));
+  ACCENTS.forEach((accent) => {
     ACCENT_STEPS.forEach((s) => {
-      const source = light ? LIGHT_ACCENT_MAP[s] : s;
-      vars[`--${name}-${s}`] = toRgb(defaultColors[name][source]);
+      const source = name === 'light' ? LIGHT_ACCENT_MAP[s] : s;
+      vars[`--${accent}-${s}`] = toRgb(defaultColors[accent][source]);
     });
   });
   return vars;
@@ -75,39 +64,29 @@ const accentColors = Object.fromEntries(
 
 export default {
   darkMode: ['class', '.theme-dark'],
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
-        white: cssVar('white'),
-        slate: Object.fromEntries(SLATE_STEPS.map((s) => [s, cssVar(`slate-${s}`)])),
+        ...Object.fromEntries(TOKENS.map((t) => [t, cssVar(t)])),
         ...accentColors,
-        'app-bg': cssVar('app-bg'),
-        // Text placed on top of solid emerald/teal buttons — identical in both themes
-        'on-accent': '#022C22',
-        background: cssVar('app-bg'),
-        card: cssVar('slate-900'),
-        border: cssVar('slate-800'),
-        muted: cssVar('slate-700'),
-        primary: {
-          50: '#ecfdf5',
-          100: '#d1fae5',
-          500: '#10b981',
-          600: '#059669',
-          700: '#047857',
-        },
+        white: cssVar('ink'),
+        slate: Object.fromEntries(Object.entries(SLATE_TO_TOKEN).map(([s, t]) => [s, cssVar(t)])),
+        'app-bg': cssVar('bg'),
       },
+      fontFamily: {
+        sans: ['"Sofia Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+      },
+      borderRadius: { DEFAULT: '8px', lg: '10px' },
     },
   },
   plugins: [
     plugin(({ addBase }) => {
       addBase({
-        ':root, .theme-dark': { ...buildVars(DARK, false), colorScheme: 'dark' },
-        '.theme-light': { ...buildVars(LIGHT, true), colorScheme: 'light' },
+        ':root, .theme-dark': { ...buildVars('dark'), colorScheme: 'dark' },
+        '.theme-light': { ...buildVars('light'), colorScheme: 'light' },
       });
     }),
   ],
-}
+};
