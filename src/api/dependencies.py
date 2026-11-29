@@ -16,6 +16,11 @@ except ImportError:
     Client = None
 
 
+def get_ui_lang(x_ui_language: Optional[str] = Header(None)) -> str:
+    """UI language from the X-UI-Language header: "bg" or "en" (default)."""
+    return "bg" if (x_ui_language or "").strip().lower() == "bg" else "en"
+
+
 def get_supabase_client() -> Optional[Any]:
     """Returns a Supabase client if URL and Anon/Service key are set."""
     url = os.getenv("SUPABASE_URL")

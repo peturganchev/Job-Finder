@@ -31,7 +31,7 @@ class MarketInsightsGenerator:
         self.reports_dir = Path("reports")
         self.reports_dir.mkdir(parents=True, exist_ok=True)
 
-    def generate_report(self, limit: int = 50) -> str:
+    def generate_report(self, limit: int = 50, language: str = "en") -> str:
         """
         Генерира подробен пазарен анализ на база събраните обяви в София и Remote.
         """
@@ -45,7 +45,7 @@ class MarketInsightsGenerator:
 
         # Ако Gemini е конфигуриран, генерираме задълбочен AI доклад
         if self.analyzer.is_configured():
-            report_content = self._generate_ai_report(raw_jobs, stats)
+            report_content = self._generate_ai_report(raw_jobs, stats, language)
         else:
             report_content = self._generate_heuristic_report(raw_jobs, stats)
 
@@ -63,11 +63,13 @@ class MarketInsightsGenerator:
         print(f"✅ Пазарният отчет е записан в: {latest_file}")
         return report_content
 
-    def _generate_ai_report(self, jobs: List[Dict[str, str]], stats: Dict[str, Any]) -> str:
+    def _generate_ai_report(self, jobs: List[Dict[str, str]], stats: Dict[str, Any], language: str = "en") -> str:
         """Използва Gemini за обобщение на пазарните изисквания и съвети за обучение."""
         job_summaries = []
         for i, j in enumerate(jobs[:30], 1):
             job_summaries.append(f"[{i}] {j['title']} @ {j['company']} ({j['location']}):\n{j['description'][:600]}\n")
+
+        from src.intelligence.gemini_analyzer import lang_instruction, is_agent_model, _extract_interaction_text
 
         all_text = "\n---\n".join(job_summaries)
 
@@ -85,9 +87,9 @@ class MarketInsightsGenerator:
 3. 🎯 Ключови концепции и архитектурни модели, които компаниите очакват (Tool Calling, Multi-Agent, Evals, Memory, Fine-Tuning).
 4. 💡 3 Конкретни идеи за Портфолио проекти (MVP проекти, с които кандидатът ще изпъкне пред работодателите).
 5. 📚 Препоръчителен план за учене през DeepLearning.AI курсовете.
-"""
 
-        from src.intelligence.gemini_analyzer import is_agent_model, _extract_interaction_text
+{lang_instruction(language)}
+"""
 
         candidate_models = [self.analyzer.model_name, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview"]
         seen_models = set()

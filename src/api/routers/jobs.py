@@ -18,7 +18,7 @@ from src.api.schemas import (
     InboundEmailResponse,
     BackfillBatchRequest,
 )
-from src.api.dependencies import get_repo, get_analyzer, verify_ingest_secret
+from src.api.dependencies import get_repo, get_analyzer, verify_ingest_secret, get_ui_lang
 from src.database.models import ApplicationStatus
 from src.database.repository import get_repository
 from src.scrapers.email_digest_parser import JobsBgEmailParser, batch_categorize_jobs, classify_job_rule_based
@@ -181,6 +181,7 @@ def generate_cover_letter(
     payload: CoverLetterRequest,
     repo = Depends(get_repo),
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Generates a tailored cover letter using Google Gemini AI.
@@ -209,7 +210,8 @@ def generate_cover_letter(
     letter = analyzer.generate_full_cover_letter(
         title=title,
         company=company,
-        description=description or ""
+        description=description or "",
+        language=lang,
     )
 
     if payload.job_id and letter:

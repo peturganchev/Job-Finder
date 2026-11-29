@@ -17,7 +17,7 @@ from src.api.schemas import (
     KeywordSuggestRequest,
     KeywordSuggestResponse,
 )
-from src.api.dependencies import get_repo, get_analyzer, get_current_user_required
+from src.api.dependencies import get_repo, get_analyzer, get_current_user_required, get_ui_lang
 from src.intelligence.cv_parser import CVAIExtractor
 from src.intelligence.keyword_advisor import suggest_keywords
 
@@ -92,6 +92,7 @@ async def parse_cv(
     text: Optional[str] = Form(None, description="Optional raw text input"),
     user: Dict[str, Any] = Depends(get_current_user_required),
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Parses candidate CV. Accepts either a PDF upload or raw text.
@@ -126,7 +127,7 @@ async def parse_cv(
     if api_key:
         try:
             extractor = CVAIExtractor(api_key=api_key)
-            parsed_data = extractor.parse_cv(raw_text)
+            parsed_data = extractor.parse_cv(raw_text, lang)
         except Exception as e:
             print(f"⚠️ Gemini CV extraction failed, using heuristic: {e}")
 
@@ -151,6 +152,7 @@ def parse_cv_json(
     body: CVTextParseRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     """Alternative JSON body endpoint for parsing CV plain text."""
     raw_text = body.text.strip()
@@ -166,7 +168,7 @@ def parse_cv_json(
     if api_key:
         try:
             extractor = CVAIExtractor(api_key=api_key)
-            parsed_data = extractor.parse_cv(raw_text)
+            parsed_data = extractor.parse_cv(raw_text, lang)
         except Exception:
             pass
 
@@ -191,6 +193,7 @@ def generate_cover_letter(
     payload: CoverLetterRequest,
     repo = Depends(get_repo),
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Generates tailored cover letter using Google Gemini AI.
@@ -218,7 +221,8 @@ def generate_cover_letter(
     letter = analyzer.generate_full_cover_letter(
         title=title,
         company=company,
-        description=description or ""
+        description=description or "",
+        language=lang,
     )
 
     if payload.job_id and letter:
@@ -238,6 +242,7 @@ def generate_cover_letter(
 def suggest_search_keywords(
     payload: KeywordSuggestRequest,
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     if analyzer is None or not analyzer.is_configured():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Добави Gemini ключ в Настройки, за да ползваш помощта от AI.")
@@ -246,7 +251,7 @@ def suggest_search_keywords(
     if not any(answers.get(k) for k in ("current_role", "goal", "likes")) and not profile:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Попълни поне един въпрос или качи CV в Профил.")
     try:
-        result = suggest_keywords(analyzer, answers, profile)
+        result = suggest_keywords(analyzer, answers, profile, lang)
     except Exception as e:
         print(f"⚠️ suggest-keywords error: {e}")
         result = {}

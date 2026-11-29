@@ -34,6 +34,16 @@ class JobMatchSchema(BaseModel):
     cover_letter_intro: str = Field(description="Short customized cover letter introduction")
 
 
+LANGUAGE_INSTRUCTIONS = {
+    "en": "Write all text values in English.",
+    "bg": "Пиши всички текстови стойности на български.",
+}
+
+
+def lang_instruction(language: str = "en") -> str:
+    return LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["en"])
+
+
 def is_agent_model(model_name: Optional[str]) -> bool:
     """Returns True if the model name is an agent model that requires Interactions API."""
     if not model_name:
@@ -222,7 +232,7 @@ class GeminiJobAnalyzer:
             return "Кандидатът все още не е завършил нито един модул от Agentic AI пътеката."
         return ", ".join(learned)
 
-    def analyze_job(self, title: str, company: str, location: str, description: str) -> Dict[str, Any]:
+    def analyze_job(self, title: str, company: str, location: str, description: str, language: str = "en") -> Dict[str, Any]:
         """
         Анализира обявата чрез Gemini. Ако липсва API ключ, използва евристичен фолбек.
         """
@@ -255,12 +265,13 @@ class GeminiJobAnalyzer:
 Върни САМО валиден JSON обект със следния формат:
 {{
   "match_score": <цяло число от 0 до 100, показващо колко обявата е подходяща за целите на кандидата (Agentic AI, LLM, Python)>,
-  "ai_summary": "<2-3 изречения на български: какво представлява позицията и основната дейност>",
+  "ai_summary": "<2-3 изречения: какво представлява позицията и основната дейност>",
   "matched_skills": ["<умение 1>", "<умение 2>"],
   "missing_skills": ["<технология или изискване, което липсва и е добре да се научи за портфолиото>"],
   "recommendation": "<'apply' | 'save_for_learning' | 'skip'>",
   "cover_letter_intro": "<кратък, убедителен уводен параграф за кандидатстване, персонализиран за тази обява>"
 }}
+{lang_instruction(language)}
 """
 
         raw_text = None
@@ -334,7 +345,7 @@ class GeminiJobAnalyzer:
             print(f"⚠️ Грешка при парсване на JSON ({e}). Използване на евристика...")
             return self._heuristic_fallback(title, description)
 
-    def analyze_jobs_batch(self, jobs: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    def analyze_jobs_batch(self, jobs: List[Dict[str, Any]], language: str = "en") -> Dict[str, Dict[str, Any]]:
         """
         Бълк (пакетен) анализ на списък от обяви с ЕДНА единствена заявка до Gemini.
         Спестява API квоти и ресурси чрез пакетно оценяване в рамките на един промпт.
@@ -385,13 +396,14 @@ class GeminiJobAnalyzer:
   {{
     "job_id": "<точното ID от заглавието на съответната обява>",
     "match_score": <цяло число от 0 до 100>,
-    "ai_summary": "<2-3 изречения на български: какво представлява позицията и основните отговорности>",
+    "ai_summary": "<2-3 изречения: какво представлява позицията и основните отговорности>",
     "matched_skills": ["<умение 1>", "<умение 2>"],
     "missing_skills": ["<липсваща технология/изискване за портфолиото>"],
     "recommendation": "<'apply' | 'save_for_learning' | 'skip'>",
     "cover_letter_intro": "<кратък персонализиран уводен абзац за кандидатстване>"
   }}
 ]
+{lang_instruction(language)}
 """
 
         raw_text = None
@@ -464,7 +476,7 @@ class GeminiJobAnalyzer:
 
         return results
 
-    def generate_full_cover_letter(self, title: str, company: str, description: str) -> str:
+    def generate_full_cover_letter(self, title: str, company: str, description: str, language: str = "en") -> str:
         """Генерира пълно, персонализирано мотивационно писмо."""
         if not self.is_configured():
             return "Необходим е GEMINI_API_KEY за генериране на пълно мотивационно писмо."
@@ -474,7 +486,7 @@ class GeminiJobAnalyzer:
 
         prompt = f"""
 Напиши силно, професионално и модерно мотивационно писмо за позицията '{title}' в '{company}'.
-Писмото трябва да е на езика на обявата (ако обявата е на английски - на английски, ако е на български - на български).
+Писмото трябва да е на езика на обявата (ако обявата е на английски - на английски, ако е на български - на български). Писмото отива при работодателя, затова езикът на интерфейса не важи тук.
 Кандидатът се преквалифицира в Agentic AI Engineering и разработва проекти с LangChain, CrewAI, AutoGen, LlamaIndex, RAG и Python.
 
 Профил на кандидата:

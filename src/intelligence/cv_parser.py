@@ -15,7 +15,7 @@ class CVProfileSchema(BaseModel):
 
 
 import time
-from src.intelligence.gemini_analyzer import is_agent_model, _clean_json_text, _extract_interaction_text
+from src.intelligence.gemini_analyzer import lang_instruction, is_agent_model, _clean_json_text, _extract_interaction_text
 
 class CVAIExtractor:
     def __init__(self, api_key: str, model_name: Optional[str] = None):
@@ -25,12 +25,13 @@ class CVAIExtractor:
         self.model_name = model_name or "gemini-3.8-flash"
         self.client = genai.Client(api_key=self.api_key)
         
-    def parse_cv(self, raw_text: str) -> dict:
+    def parse_cv(self, raw_text: str, language: str = "en") -> dict:
         """Parses raw CV text and returns a structured dictionary matching CVProfileSchema."""
         prompt = f"""
 Ти си експерт по подбор на персонал (HR AI). Твоята задача е да анализираш следното CV и да извлечеш ключовата информация в строго структуриран формат.
 Върни САМО валиден JSON обект със следните полета: name, current_title, summary, current_skills, experience_years, target_roles, languages.
 Ако някои данни липсват, остави ги празни, но се опитай да извлечеш максимално много релевантна информация.
+{lang_instruction(language)} Имената, умения и технологии остави както са в CV-то.
 
 Текст от CV-то:
 {raw_text}

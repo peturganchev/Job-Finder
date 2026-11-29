@@ -19,6 +19,7 @@ from src.api.schemas import (
 from src.api.dependencies import (
     get_current_user_required,
     get_supabase_client,
+    get_ui_lang,
     get_user_settings_client,
 )
 from src.database.repository import get_repository
@@ -138,10 +139,11 @@ def execute_search_job(
     request: SearchRequest,
     user_id: Optional[str],
     access_token: Optional[str],
+    language: str = "en",
 ):
     """Runs the search and guarantees the task ends in a terminal state (it gates new searches)."""
     try:
-        _run_search_job(task_id, request, user_id, access_token)
+        _run_search_job(task_id, request, user_id, access_token, language)
     except Exception as e:
         print(f"⚠️ Search task {task_id} crashed: {e}")
         _update_task(task_id, status_str="failed", error="Търсенето прекъсна поради вътрешна грешка.", user_id=user_id, access_token=access_token)
@@ -155,6 +157,7 @@ def _run_search_job(
     request: SearchRequest,
     user_id: Optional[str],
     access_token: Optional[str],
+    language: str = "en",
 ):
     """
     Background worker that runs the multi-portal scraper pipeline.
@@ -392,7 +395,7 @@ def _run_search_job(
                     for j in batch
                 ]
                 try:
-                    analysis_res = analyzer.analyze_jobs_batch(batch_payload)
+                    analysis_res = analyzer.analyze_jobs_batch(batch_payload, language)
                     for j in batch:
                         res = analysis_res.get(j.job_id, {})
                         score = res.get("match_score", 50)
@@ -436,6 +439,7 @@ def start_search(
     request: SearchRequest,
     background_tasks: BackgroundTasks,
     user: Dict[str, Any] = Depends(get_current_user_required),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Starts an autonomous scraping session in the background.
@@ -469,6 +473,7 @@ def start_search(
         request=request,
         user_id=user_id,
         access_token=None if os.getenv("SUPABASE_SERVICE_ROLE_KEY") else access_token,
+        language=lang,
     )
 
     return SearchTaskStatusResponse(

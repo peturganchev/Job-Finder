@@ -14,7 +14,7 @@ from src.api.schemas import (
     MarketReportResponse,
     MarketKeywordsResponse,
 )
-from src.api.dependencies import get_repo, get_analyzer
+from src.api.dependencies import get_repo, get_analyzer, get_ui_lang
 from src.intelligence.market_insights import MarketInsightsGenerator
 
 router = APIRouter()
@@ -98,6 +98,7 @@ def get_market_report(
     limit: int = Query(40, ge=5, le=100, description="Number of positions to analyze"),
     repo = Depends(get_repo),
     analyzer = Depends(get_analyzer),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Generates an in-depth Markdown market report analyzing AI/ML engineering trends.
@@ -105,7 +106,7 @@ def get_market_report(
     """
     try:
         insights_gen = MarketInsightsGenerator(repo, analyzer)
-        report_text = insights_gen.generate_report(limit=limit)
+        report_text = insights_gen.generate_report(limit=limit, language=lang)
         return MarketReportResponse(
             report=report_text,
             generated_at=datetime.now().isoformat(),
