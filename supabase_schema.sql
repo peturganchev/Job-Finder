@@ -116,15 +116,7 @@ CREATE POLICY "Allow read jobs"
     TO anon, authenticated
     USING (true);
 
-CREATE POLICY "Allow insert jobs"
-    ON public.jobs FOR INSERT
-    TO authenticated
-    WITH CHECK (true);
-
-CREATE POLICY "Allow update jobs"
-    ON public.jobs FOR UPDATE
-    TO authenticated
-    USING (true);
+-- No INSERT/UPDATE policies: the catalog is written only by the backend service role.
 
 -- 6.2. Политики за 'user_jobs'
 DROP POLICY IF EXISTS "Users can only read own job interactions" ON public.user_jobs;

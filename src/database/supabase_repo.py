@@ -27,6 +27,12 @@ class SupabaseRepository:
             raise ValueError("SUPABASE_URL and SUPABASE_KEY must be provided or set in environment.")
             
         self.client: Client = create_client(self.url, self.key)
+        # The shared jobs catalog has no INSERT/UPDATE policy for end users (migration 005),
+        # so catalog writes go through a service-role client that never carries the user JWT.
+        service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+        self.catalog_client: Client = (
+            create_client(self.url, service_key) if service_key and self.access_token else self.client
+        )
         if self.access_token:
             try:
                 self.client.postgrest.auth(self.access_token)
@@ -91,7 +97,7 @@ class SupabaseRepository:
                 "search_keyword": job.search_keyword,
                 "scraped_at": job.scraped_at or datetime.now().isoformat()
             }
-            res = self.client.table("jobs").insert(job_payload).execute()
+            res = self.catalog_client.table("jobs").insert(job_payload).execute()
             if res.data:
                 job_db_id = res.data[0]["id"]
 
