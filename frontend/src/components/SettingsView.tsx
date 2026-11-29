@@ -62,6 +62,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       'linkedin',
       'euremotejobs',
       'hackernews',
+      'himalayas',
+      'remoteok',
+      'weworkremotely',
     ];
   });
 
@@ -396,6 +399,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             { id: 'linkedin', label: 'LinkedIn' },
             { id: 'euremotejobs', label: 'EU Remote Jobs' },
             { id: 'hackernews', label: 'Hacker News' },
+            { id: 'himalayas', label: 'Himalayas' },
+            { id: 'remoteok', label: 'Remote OK' },
+            { id: 'weworkremotely', label: 'We Work Remotely' },
           ].map((platform) => {
             const isChecked = activeSources.some((s) => s.replace('.', '_') === platform.id);
             return (

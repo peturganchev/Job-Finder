@@ -24,6 +24,8 @@ class JobSource(str, Enum):
     HIMALAYAS = "himalayas"
     EUREMOTE = "euremotejobs"
     HACKERNEWS = "hackernews"
+    REMOTEOK = "remoteok"
+    WEWORKREMOTELY = "weworkremotely"
     OTHER = "other"
 
 

@@ -212,6 +212,9 @@ function AppContent() {
       'linkedin',
       'euremotejobs',
       'hackernews',
+      'himalayas',
+      'remoteok',
+      'weworkremotely',
     ];
   });
   const [maxJobsPerSource, setMaxJobsPerSource] = useState<number>(() => {

@@ -61,7 +61,7 @@ class SearchRequest(BaseModel):
     )
     sources: Optional[List[str]] = Field(
         default=None,
-        description="List of portal sources (dev.bg, jobs.bg, linkedin, himalayas, euremotejobs, hackernews) or ['all']"
+        description="List of portal sources (dev.bg, jobs.bg, linkedin, himalayas, euremotejobs, hackernews, remoteok, weworkremotely) or ['all']"
     )
     max_jobs: Optional[int] = Field(
         default=None,

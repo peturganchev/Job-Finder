@@ -9,6 +9,9 @@ const SOURCE_LABELS: Record<string, string> = {
   linkedin: 'LinkedIn',
   euremotejobs: 'EU Remote Jobs',
   hackernews: 'Hacker News',
+  himalayas: 'Himalayas',
+  remoteok: 'Remote OK',
+  weworkremotely: 'We Work Remotely',
 };
 
 const STAGE_LABELS: Record<ApplicationStatus, string> = {

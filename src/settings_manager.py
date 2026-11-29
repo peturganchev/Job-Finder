@@ -41,9 +41,11 @@ class SourceSettings(BaseModel):
     dev_bg: bool = True
     jobs_bg: bool = True
     linkedin: bool = True
-    himalayas: bool = False
+    himalayas: bool = True
     euremotejobs: bool = True
     hackernews: bool = True
+    remoteok: bool = True
+    weworkremotely: bool = True
     dev_bg_categories: List[str] = Field(default_factory=list)
 
 
@@ -150,6 +152,10 @@ class SettingsManager:
             out.append("euremotejobs")
         if src.hackernews:
             out.append("hackernews")
+        if src.remoteok:
+            out.append("remoteok")
+        if src.weworkremotely:
+            out.append("weworkremotely")
         return out
 
     @staticmethod

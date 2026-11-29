@@ -52,7 +52,7 @@ def _mask_key(key: Optional[str]) -> Optional[str]:
     return f"{key[:6]}...{key[-4:]}"
 
 
-DEFAULT_ACTIVE_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews"]
+DEFAULT_ACTIVE_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews", "himalayas", "remoteok", "weworkremotely"]
 
 
 @router.get("", response_model=SettingsResponse, summary="Get current application and user settings")

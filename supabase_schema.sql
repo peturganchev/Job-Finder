@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS public.user_settings (
     keywords JSONB DEFAULT '[]'::jsonb,
     location TEXT DEFAULT 'Bulgaria',
     remote_location TEXT DEFAULT 'Worldwide',
-    sources JSONB DEFAULT '{"dev_bg": true, "jobs_bg": true, "linkedin": true, "euremotejobs": true, "hackernews": true}'::jsonb,
+    sources JSONB DEFAULT '{"dev_bg": true, "jobs_bg": true, "linkedin": true, "euremotejobs": true, "hackernews": true, "himalayas": true, "remoteok": true, "weworkremotely": true}'::jsonb,
     blacklist_titles JSONB DEFAULT '[]'::jsonb,
     blacklist_companies JSONB DEFAULT '[]'::jsonb,
     roadmap_progress JSONB DEFAULT '{}'::jsonb,

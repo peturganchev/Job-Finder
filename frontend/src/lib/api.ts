@@ -399,7 +399,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
         const rp = row.roadmap_progress || {};
         const uiPrefs = rp._ui_preferences || {};
 
-        let activeSources = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews'];
+        let activeSources = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews', 'himalayas', 'remoteok', 'weworkremotely'];
         if (row.sources && typeof row.sources === 'object') {
           activeSources = Object.keys(row.sources).filter((k) => row.sources[k]);
         }
@@ -449,7 +449,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
     blacklist_title: [],
     blacklist_companies: [],
     search_keywords: [],
-    active_sources: ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews'],
+    active_sources: ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews', 'himalayas', 'remoteok', 'weworkremotely'],
     max_jobs_per_source: 25,
     location: 'Bulgaria',
     remote_location: 'remote',
@@ -516,7 +516,7 @@ export async function apiUpdateSettings(
       if (payload.active_sources !== undefined) {
         const activeSet = new Set(payload.active_sources.map((s) => s.replace('.', '_')));
         const sourcesObj: Record<string, boolean> = {};
-        for (const src of ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews', 'himalayas']) {
+        for (const src of ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews', 'himalayas', 'remoteok', 'weworkremotely']) {
           sourcesObj[src] = activeSet.has(src);
         }
         for (const src of payload.active_sources) {

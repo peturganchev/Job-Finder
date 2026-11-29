@@ -13,13 +13,16 @@ interface InsightsViewProps {
 
 const REPORT_STORAGE_PREFIX = 'jobfinder_v2_ai_market_report';
 
-/** The 5 active scraping portals  */
+/** Active scraping portals */
 const SUPPORTED_PORTALS = [
   { id: 'dev.bg', name: 'dev.bg' },
   { id: 'jobs.bg', name: 'jobs.bg' },
   { id: 'linkedin', name: 'LinkedIn' },
   { id: 'euremotejobs', name: 'EU Remote Jobs' },
   { id: 'hackernews', name: 'Hacker News' },
+  { id: 'himalayas', name: 'Himalayas' },
+  { id: 'remoteok', name: 'Remote OK' },
+  { id: 'weworkremotely', name: 'We Work Remotely' },
 ];
 
 export const InsightsView: React.FC<InsightsViewProps> = ({
