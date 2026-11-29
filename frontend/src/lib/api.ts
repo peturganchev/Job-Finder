@@ -364,9 +364,10 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
     }
 
     if (userId) {
+      // gemini_api_key is not readable from the browser (migration 007); only its masked form.
       const { data: row } = await supabase
         .from('user_settings')
-        .select('*')
+        .select('gemini_api_key_masked, gemini_model, keywords, location, remote_location, sources, blacklist_titles, blacklist_companies, roadmap_progress, ui_mode, theme, max_jobs_per_source')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -380,7 +381,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
         }
 
         return {
-          gemini_api_key_masked: row.gemini_api_key ? `${row.gemini_api_key.slice(0, 6)}...${row.gemini_api_key.slice(-4)}` : null,
+          gemini_api_key_masked: row.gemini_api_key_masked || null,
           gemini_model: row.gemini_model || 'gemini-3.5-flash',
           available_models: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-pro'],
           blacklist_title: row.blacklist_titles || [],
@@ -470,9 +471,6 @@ export async function apiUpdateSettings(
         updated_at: new Date().toISOString(),
       };
 
-      if (payload.gemini_api_key !== undefined) {
-        supabasePayload.gemini_api_key = payload.gemini_api_key?.trim() || null;
-      }
       if (payload.gemini_model !== undefined) {
         supabasePayload.gemini_model = payload.gemini_model.trim();
       }
@@ -560,7 +558,8 @@ export async function apiUpdateSettings(
     console.warn('[apiUpdateSettings] Supabase sync attempt failed:', err);
   }
 
-  // 2. Call FastAPI POST /api/settings
+  // 2. Call FastAPI POST /api/settings (the only path that saves gemini_api_key)
+  const keyInPayload = payload.gemini_api_key !== undefined;
   const url = `${API_BASE_URL}/api/settings`;
   try {
     const res = await fetchWithColdStartRetry(
@@ -575,7 +574,7 @@ export async function apiUpdateSettings(
     );
 
     if (!res.ok) {
-      if (supabaseUpsertSucceeded) {
+      if (supabaseUpsertSucceeded && !keyInPayload) {
         console.warn(`[apiUpdateSettings] FastAPI returned HTTP ${res.status}, but Supabase upsert succeeded. Returning fallback success.`);
         return { success: true, message: 'Настройките са запазени успешно в профила ви!' };
       }
@@ -585,7 +584,7 @@ export async function apiUpdateSettings(
 
     return await res.json();
   } catch (apiErr: any) {
-    if (supabaseUpsertSucceeded) {
+    if (supabaseUpsertSucceeded && !keyInPayload) {
       console.warn('[apiUpdateSettings] FastAPI call failed, but Supabase upsert succeeded:', apiErr);
       return { success: true, message: 'Настройките са запазени успешно в профила ви!' };
     }

@@ -15,8 +15,7 @@ from src.api.schemas import (
 )
 from src.api.dependencies import (
     get_current_user_required,
-    get_supabase_client,
-    get_service_role_client,
+    get_user_settings_client,
 )
 from src.intelligence.gemini_analyzer import get_available_gemini_models
 
@@ -37,14 +36,11 @@ DEFAULT_ACTIVE_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hack
 @router.get("", response_model=SettingsResponse, summary="Get current application and user settings")
 def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
     user_id = user["id"]
-    access_token = user.get("access_token")
-    client = get_supabase_client()
+    client = get_user_settings_client(user.get("access_token"))
 
     db_settings = {}
     if client:
         try:
-            if access_token:
-                client.postgrest.auth(access_token)
             res = client.table("user_settings").select("*").eq("user_id", str(user_id)).limit(1).execute()
             if res.data:
                 db_settings = res.data[0]
@@ -108,13 +104,10 @@ def update_settings(
     user: Dict[str, Any] = Depends(get_current_user_required),
 ):
     user_id = user["id"]
-    access_token = user.get("access_token")
-    client = get_supabase_client()
+    client = get_user_settings_client(user.get("access_token"))
     saved = False
     if client:
         try:
-            if access_token:
-                client.postgrest.auth(access_token)
             update_payload: Dict[str, Any] = {
                 "user_id": str(user_id),
             }
@@ -186,11 +179,8 @@ def update_settings(
                 for k in ["ui_mode", "theme", "max_jobs_per_source", "location", "remote_location"]:
                     fallback_payload.pop(k, None)
 
-                srv_client = get_service_role_client()
-                target_client = srv_client or client
-
                 try:
-                    target_client.table("user_settings").upsert(fallback_payload, on_conflict="user_id").execute()
+                    client.table("user_settings").upsert(fallback_payload, on_conflict="user_id").execute()
                     saved = True
                     print("✅ Resilient user_settings upsert succeeded with embedded _ui_preferences.")
                 except Exception as final_err:

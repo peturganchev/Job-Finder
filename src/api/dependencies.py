@@ -40,6 +40,18 @@ def get_service_role_client() -> Optional[Any]:
     return None
 
 
+def get_user_settings_client(access_token: Optional[str]) -> Optional[Any]:
+    """Client for user_settings. Service role when available, because end users cannot read
+    gemini_api_key (migration 007) - callers must filter by the authenticated user_id."""
+    client = get_service_role_client()
+    if client:
+        return client
+    client = get_supabase_client()
+    if client and access_token:
+        client.postgrest.auth(access_token)
+    return client
+
+
 async def get_current_user_optional(
     authorization: Optional[str] = Header(None, alias="Authorization"),
 ) -> Optional[Dict[str, Any]]:
@@ -122,11 +134,9 @@ def get_analyzer(
     user_profile = None
 
     if user_id:
-        client = get_supabase_client()
+        client = get_user_settings_client(access_token)
         if client:
             try:
-                if access_token:
-                    client.postgrest.auth(access_token)
                 res = client.table("user_settings").select("*").eq("user_id", str(user_id)).limit(1).execute()
                 if res.data:
                     settings_row = res.data[0]

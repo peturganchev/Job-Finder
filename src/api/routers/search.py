@@ -2,6 +2,7 @@
 Search and Scraping router for Job-Finder v2.
 Manages asynchronous scraping tasks, live progress tracking, and log streaming.
 """
+import os
 import threading
 import uuid
 from datetime import datetime
@@ -18,6 +19,7 @@ from src.api.schemas import (
 from src.api.dependencies import (
     get_current_user_required,
     get_supabase_client,
+    get_user_settings_client,
 )
 from src.database.repository import get_repository
 from src.intelligence.gemini_analyzer import GeminiJobAnalyzer
@@ -103,12 +105,10 @@ def _update_task(
 
 
 def _load_user_settings(user_id: Optional[str], access_token: Optional[str]) -> Dict[str, Any]:
-    client = get_supabase_client()
+    client = get_user_settings_client(access_token)
     if not (client and user_id):
         return {}
     try:
-        if access_token:
-            client.postgrest.auth(access_token)
         res = client.table("user_settings").select("*").eq("user_id", str(user_id)).limit(1).execute()
         if res.data:
             return res.data[0]
@@ -432,12 +432,14 @@ def start_search(
             access_token=access_token,
         )
 
+    # The user JWT expires (~1h) while long searches run, so with a service role the job runs
+    # without it; every write it makes is scoped by user_id.
     background_tasks.add_task(
         execute_search_job,
         task_id=task_id,
         request=request,
         user_id=user_id,
-        access_token=access_token,
+        access_token=None if os.getenv("SUPABASE_SERVICE_ROLE_KEY") else access_token,
     )
 
     return SearchTaskStatusResponse(

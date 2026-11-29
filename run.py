@@ -231,11 +231,10 @@ def cmd_search(
     user_profile = {}
     if user_id:
         try:
-            from src.auth import get_supabase_client
-            client = get_supabase_client()
+            # Only the service role can read gemini_api_key (migration 007).
+            from src.api.dependencies import get_user_settings_client
+            client = get_user_settings_client(access_token)
             if client:
-                if access_token:
-                    client.postgrest.auth(access_token)
                 res = client.table("user_settings").select("*").eq("user_id", str(user_id)).limit(1).execute()
                 if res.data:
                     user_profile = res.data[0]

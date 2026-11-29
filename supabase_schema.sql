@@ -68,6 +68,13 @@ CREATE TABLE IF NOT EXISTS public.user_settings (
     ui_mode TEXT DEFAULT 'simple',
     theme TEXT DEFAULT 'dark',
     max_jobs_per_source INTEGER DEFAULT 25,
+    gemini_api_key_masked TEXT GENERATED ALWAYS AS (
+        CASE
+            WHEN gemini_api_key IS NULL OR gemini_api_key = '' THEN NULL
+            WHEN length(gemini_api_key) <= 8 THEN '***'
+            ELSE left(gemini_api_key, 6) || '...' || right(gemini_api_key, 4)
+        END
+    ) STORED,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -163,6 +170,14 @@ CREATE POLICY "Users can only update own settings"
     ON public.user_settings FOR UPDATE
     TO authenticated
     USING (auth.uid() = user_id);
+
+-- 6.3.1. gemini_api_key се чете само от бекенда (service role); браузърът вижда gemini_api_key_masked
+REVOKE SELECT ON public.user_settings FROM anon, authenticated;
+GRANT SELECT (
+    user_id, gemini_api_key_masked, gemini_model, keywords, location, remote_location, sources,
+    blacklist_titles, blacklist_companies, roadmap_progress, profile_data, ui_mode, theme,
+    max_jobs_per_source, created_at, updated_at
+) ON public.user_settings TO authenticated;
 
 -- 6.4. Политики за 'scrape_tasks'
 CREATE POLICY "Users can read own tasks"
