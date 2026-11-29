@@ -120,7 +120,7 @@ const PORTFOLIO_PROJECTS: Array<{
 }> = [
   {
     id: '1',
-    name: '1. Job-Finder & Market Intelligence Agent',
+    name: '1. Job-Finder v2 & Market Intelligence Agent',
     defaultStatus: 'production',
     level: 'Intermediate',
     stack: ['FastAPI', 'React 19', 'TypeScript', 'Supabase RLS', 'Cloudflare Workers', 'Gemini API'],
