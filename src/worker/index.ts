@@ -63,14 +63,8 @@ export default {
     }
 
     // 2. Всичко останало се сервира като React SPA от статичните активи на Worker-а
-    const assetResponse = await env.ASSETS.fetch(request);
-    const secured = new Response(assetResponse.body, assetResponse);
-    secured.headers.set("X-Content-Type-Options", "nosniff");
-    secured.headers.set("X-Frame-Options", "DENY");
-    secured.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    secured.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-    secured.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    return secured;
+    // Security headers for static assets live in frontend/public/_headers (assets are served before this code runs).
+    return env.ASSETS.fetch(request);
   },
 
   async scheduled(event: any, env: Env, ctx: any): Promise<void> {
