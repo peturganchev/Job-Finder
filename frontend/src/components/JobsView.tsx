@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { AiKeywordHelper } from './AiKeywordHelper';
 import { useToast } from '../context/ToastContext';
 import { JobDetail, JobRow, SourceOptions } from './JobDetail';
+import { useT } from '../i18n';
+import { jobsStrings } from '../i18n/strings/jobs';
 
 interface JobsViewProps {
   jobs: Job[];
@@ -25,7 +27,7 @@ interface JobsViewProps {
 const TAGS_KEY = 'jf_simple_tags';
 const DEFAULT_SOURCES = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs'];
 const PAGE_SIZE = 25;
-const REMOTE_WORDS = ['remote', 'дистанцион', 'wfh', 'вкъщи', 'хибридно', 'hybrid'];
+const REMOTE_WORDS = ['remote', '\u0434\u0438\u0441\u0442\u0430\u043d\u0446\u0438\u043e\u043d', 'wfh', '\u0432\u043a\u044a\u0449\u0438', '\u0445\u0438\u0431\u0440\u0438\u0434\u043d\u043e', 'hybrid'];
 
 const stripEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').trim();
 
@@ -75,6 +77,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
   onCoverLetter,
   onDelete,
 }) => {
+  const t = useT(jobsStrings);
   const { showSuccess, showError } = useToast();
   const { user } = useAuth();
   const [helperOpen, setHelperOpen] = useState(false);
@@ -193,9 +196,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
         payload.blacklist_title = merge(current, excludeTitles);
       }
       await apiUpdateSettings(payload, authToken);
-      showSuccess('Добавих избраните предложения.');
+      showSuccess(t('toastAdded'));
     } catch {
-      showError('Думите са добавени, но не успях да ги запиша в профила.');
+      showError(t('toastAddedNotSaved'));
     }
   };
 
@@ -218,7 +221,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
     if (scanning) return;
     const keywords = input.trim() ? addTags(input) : tags;
     if (keywords.length === 0) {
-      setStatusLine('Добави поне една ключова дума (напр. длъжност или технология), за да сканираш, или поискай помощ от AI.');
+      setStatusLine(t('needKeyword'));
       document.getElementById('jobs-keywords')?.focus();
       return;
     }
@@ -228,7 +231,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
 
     setScanning(true);
     setProgress(0);
-    setStatusLine('Стартирам сканирането…');
+    setStatusLine(t('scanStarting'));
 
     try {
       const { task_id } = await apiStartSearch(
@@ -254,7 +257,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
         setScanning(false);
         onRefresh();
         setTimeout(onRefresh, 1500);
-        if (ok) showSuccess('Сканирането приключи.');
+        if (ok) showSuccess(t('scanDone'));
         else showError(message);
       };
 
@@ -268,23 +271,23 @@ export const JobsView: React.FC<JobsViewProps> = ({
             lastFound = res.jobs_found;
             onRefresh();
           }
-          if (res.status === 'completed') finish('Сканирането приключи.', true);
+          if (res.status === 'completed') finish(t('scanDone'), true);
           else if (res.status === 'failed')
-            finish(`Сканирането спря с грешка${res.error ? `: ${stripEmoji(res.error)}` : '.'}`, false);
+            finish(res.error ? t('scanFailedWith', { error: stripEmoji(res.error) }) : t('scanFailed'), false);
         } catch {
           errors += 1;
-          if (errors >= 6) finish('Връзката прекъсна. Показвам наличните обяви.', false);
+          if (errors >= 6) finish(t('scanLostConnection'), false);
         }
       }, 2000);
 
       timers.current.failsafe = setTimeout(
-        () => finish('Сканирането отне твърде дълго. Показвам намерените обяви.', true),
+        () => finish(t('scanTooLong'), true),
         240000
       );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Неуспешно стартиране.';
-      setStatusLine(`Грешка: ${stripEmoji(msg)}`);
-      showError(`Сканирането не стартира: ${msg}`);
+      const msg = err instanceof Error ? err.message : t('startFailed');
+      setStatusLine(t('errorLine', { msg: stripEmoji(msg) }));
+      showError(t('scanNotStarted', { msg }));
       setScanning(false);
     }
   };
@@ -361,7 +364,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
               <button
                 type="button"
                 onClick={() => saveTags(tags.filter((_, k) => k !== i))}
-                aria-label={`Премахни ${tag}`}
+                aria-label={t('removeTag', { tag })}
                 className="flex h-8 w-8 items-center justify-center rounded text-muted hover:text-ink"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -369,7 +372,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
             </span>
           ))}
           <label htmlFor="jobs-keywords" className="sr-only">
-            Ключови думи
+            {t('keywords')}
           </label>
           <input
             id="jobs-keywords"
@@ -377,7 +380,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
             value={input}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            placeholder="Добави ключова дума…"
+            placeholder={t('addKeyword')}
             className="min-h-[32px] min-w-0 flex-[1_1_160px] bg-transparent placeholder:text-muted focus:outline-none"
           />
         </div>
@@ -387,14 +390,14 @@ export const JobsView: React.FC<JobsViewProps> = ({
           disabled={scanning}
           className="min-h-[48px] rounded-lg bg-ink px-5 font-bold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {scanning ? `Сканирам… ${progress}%` : 'Сканирай за нови обяви'}
+          {scanning ? t('scanning', { n: progress }) : t('scanButton')}
         </button>
         <button
           type="button"
           onClick={openHelper}
           className="min-h-[48px] rounded-lg border border-muted/70 bg-surface px-5 font-bold text-ink hover:bg-subtle"
         >
-          Помощ от AI
+          {t('aiHelp')}
         </button>
       </div>
 
@@ -407,7 +410,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
               onClick={openHelper}
               className="min-h-[44px] flex-none font-semibold text-ink underline underline-offset-[3px]"
             >
-              Помощ от AI
+              {t('aiHelp')}
             </button>
           )}
         </p>
@@ -426,40 +429,40 @@ export const JobsView: React.FC<JobsViewProps> = ({
           Remote
         </button>
         <button type="button" aria-pressed={onlySalary} onClick={() => setOnlySalary((v) => !v)} className={toggleClass(onlySalary)}>
-          Със заплата
+          {t('withSalary')}
         </button>
-        <select aria-label="Източник" value={source} onChange={(e) => setSource(e.target.value)} className={selectClass}>
+        <select aria-label={t('sourceAria')} value={source} onChange={(e) => setSource(e.target.value)} className={selectClass}>
           <SourceOptions sources={sources} />
         </select>
         <select
-          aria-label="Съвпадение"
+          aria-label={t('matchAria')}
           value={minScore}
           onChange={(e) => setMinScore(Number(e.target.value))}
           className={selectClass}
         >
-          <option value={0}>Съвпадение: всички</option>
-          <option value={80}>Съвпадение: ≥80</option>
-          <option value={60}>Съвпадение: ≥60</option>
+          <option value={0}>{t('matchAll')}</option>
+          <option value={80}>{t('matchMin', { n: 80 })}</option>
+          <option value={60}>{t('matchMin', { n: 60 })}</option>
         </select>
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6">
         <section
-          aria-label="Списък с обяви"
+          aria-label={t('jobList')}
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-line bg-surface lg:flex-[1_1_0%]"
         >
           <div className="flex min-h-[52px] flex-none items-center justify-between gap-3 px-4">
             <h2 className="text-[15px] font-bold">
-              <span className="font-mono">{list.length}</span> нови обяви
+              <span className="font-mono">{list.length}</span> {t('newJobs')}
             </h2>
             <select
-              aria-label="Подреждане"
+              aria-label={t('sortAria')}
               value={sort}
               onChange={(e) => setSort(e.target.value as 'score' | 'newest')}
               className="min-h-[44px] rounded bg-transparent px-2.5 text-sm font-semibold text-muted hover:bg-subtle"
             >
-              <option value="score">По съвпадение</option>
-              <option value="newest">Най-нови</option>
+              <option value="score">{t('sortScore')}</option>
+              <option value="newest">{t('sortNewest')}</option>
             </select>
           </div>
 
@@ -473,31 +476,31 @@ export const JobsView: React.FC<JobsViewProps> = ({
               onClick={() => setVisible((v) => v + PAGE_SIZE)}
               className="min-h-[48px] w-full flex-none border-t border-line font-semibold text-muted hover:bg-subtle"
             >
-              Покажи още {Math.min(PAGE_SIZE, list.length - visible)}
+              {t('showMore', { n: Math.min(PAGE_SIZE, list.length - visible) })}
             </button>
           )}
 
           {list.length === 0 && (
             <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 text-sm text-muted">
               {loading && newJobs.length === 0 ? (
-                <span>Зареждам обявите…</span>
+                <span>{t('loadingJobs')}</span>
               ) : hasFilters && newJobs.length > 0 ? (
                 <>
-                  <span>Няма обяви по тези филтри и ключови думи.</span>
+                  <span>{t('noJobsFilters')}</span>
                   <button type="button" onClick={clearFilters} className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px]">
-                    Изчисти филтрите
+                    {t('clearFilters')}
                   </button>
                 </>
               ) : (
                 <>
-                  <span>Няма нови обяви. Сканирай за нови.</span>
+                  <span>{t('noNewJobs')}</span>
                   <button
                     type="button"
                     onClick={startScan}
                     disabled={scanning}
                     className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px] disabled:opacity-60"
                   >
-                    Сканирай
+                    {t('scan')}
                   </button>
                 </>
               )}
@@ -523,7 +526,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
               onDelete={onDelete ? () => onDelete(selectedJob.id) : undefined}
             />
           ) : (
-            <p className="p-8 text-sm text-muted">Избери обява от списъка.</p>
+            <p className="p-8 text-sm text-muted">{t('pickJob')}</p>
           )}
         </div>
       </div>

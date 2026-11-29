@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, Send, Loader2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useT } from '../i18n';
+import { waitlistStrings } from '../i18n/strings/waitlist';
 
 interface WaitlistModalProps {
   isOpen: boolean;
@@ -8,6 +10,7 @@ interface WaitlistModalProps {
 }
 
 export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose }) => {
+  const t = useT(waitlistStrings);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -46,7 +49,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
       setSubmitted(true);
     } catch (err: unknown) {
       // Supabase errors are plain objects with a message (e.g. the duplicate-email guard, migration 009).
-      const msg = (err as { message?: string } | null)?.message || 'Възникна грешка при изпращане на заявката.';
+      const msg = (err as { message?: string } | null)?.message || t('submitError');
       setErrorMsg(msg);
     } finally {
       setLoading(false);
@@ -73,7 +76,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
         <button
           type="button"
           onClick={handleReset}
-          aria-label="Затвори"
+          aria-label={t('close')}
           className="absolute top-3 right-3 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="w-5 h-5" />
@@ -81,23 +84,23 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
 
         {submitted ? (
           <div className="py-4">
-            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-3 pr-10">Заявката е приета</h2>
+            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-3 pr-10">{t('receivedTitle')}</h2>
             <p className="text-base text-muted leading-relaxed mb-6">
-              Благодарим ви! Вашата заявка за ранен достъп до <span className="text-ink font-semibold">Job-Finder</span> беше записана в списъка на чакащите. Ще получите потвърждение на посочения имейл.
+              {t('receivedBody1')}<span className="text-ink font-semibold">Job-Finder</span>{t('receivedBody2')}
             </p>
             <button
               type="button"
               onClick={handleReset}
               className="w-full min-h-[44px] px-4 rounded bg-accent text-on-accent text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              Затвори
+              {t('close')}
             </button>
           </div>
         ) : (
           <div>
-            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-2 pr-10">Поискай достъп</h2>
+            <h2 id="waitlist-title" className="text-2xl font-extrabold tracking-tight text-ink mb-2 pr-10">{t('title')}</h2>
             <p className="text-base text-muted mb-6 leading-relaxed">
-              Включете се в списъка за ранен достъп до Job-Finder.
+              {t('intro')}
             </p>
 
             {errorMsg && (
@@ -110,7 +113,7 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="wl-name" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
-                  Две имена *
+                  {t('fullName')}
                 </label>
                 <input
                   id="wl-name"
@@ -118,14 +121,14 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Иван Иванов"
+                  placeholder={t('namePlaceholder')}
                   className="w-full px-3.5 min-h-[44px] rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink"
                 />
               </div>
 
               <div>
                 <label htmlFor="wl-email" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
-                  Имейл адрес *
+                  {t('email')}
                 </label>
                 <input
                   id="wl-email"
@@ -140,14 +143,14 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
 
               <div>
                 <label htmlFor="wl-notes" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
-                  Желана роля / Технологии / Бележка
+                  {t('notesLabel')}
                 </label>
                 <textarea
                   id="wl-notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Напр. AI Engineer, Python, LangChain, Remote позиции..."
+                  placeholder={t('notesPlaceholder')}
                   className="w-full px-3.5 py-2.5 rounded bg-surface border border-muted/70 text-ink placeholder:text-muted text-base focus:border-ink resize-none"
                 />
               </div>
@@ -160,12 +163,12 @@ export const WaitlistModal: React.FC<WaitlistModalProps> = ({ isOpen, onClose })
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Изпращане...</span>
+                    <span>{t('sending')}</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Изпрати заявка</span>
+                    <span>{t('submit')}</span>
                   </>
                 )}
               </button>

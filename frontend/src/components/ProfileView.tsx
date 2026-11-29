@@ -12,9 +12,12 @@ import { apiParseCV } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { AiKeywordHelper } from './AiKeywordHelper';
+import { useT } from '../i18n';
+import { profileStrings } from '../i18n/strings/profile';
 
 export const ProfileView: React.FC = () => {
   const { user, session } = useAuth();
+  const t = useT(profileStrings);
 
   const [fullName, setFullName] = useState('');
   const [currentTitle, setCurrentTitle] = useState('');
@@ -80,12 +83,12 @@ export const ProfileView: React.FC = () => {
 
       setStatusMsg({
         type: 'success',
-        text: `CV "${file.name}" беше анализирано успешно!`,
+        text: t('cvParsed', { name: file.name }),
       });
     } catch (err: unknown) {
       setStatusMsg({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Грешка при парсване на CV.',
+        text: err instanceof Error ? err.message : t('cvError'),
       });
     } finally {
       setParsing(false);
@@ -180,12 +183,12 @@ export const ProfileView: React.FC = () => {
 
       setStatusMsg({
         type: 'success',
-        text: 'Профилът и техническите умения бяха запазени успешно!',
+        text: t('saved'),
       });
     } catch (err: unknown) {
       setStatusMsg({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Грешка при запис на профила.',
+        text: err instanceof Error ? err.message : t('saveError'),
       });
     } finally {
       setSaving(false);
@@ -211,10 +214,10 @@ export const ProfileView: React.FC = () => {
       <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
-            Профил
+            {t('title')}
           </h1>
           <p className="text-base text-muted">
-            Качете автобиография (PDF) за автоматично извличане на умения.
+            {t('subtitle')}
           </p>
         </div>
 
@@ -227,12 +230,12 @@ export const ProfileView: React.FC = () => {
           {saving ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Запазване...</span>
+              <span>{t('saving')}</span>
             </>
           ) : (
             <>
               <Save className="w-4 h-4" />
-              <span>Запази профила</span>
+              <span>{t('save')}</span>
             </>
           )}
         </button>
@@ -258,7 +261,7 @@ export const ProfileView: React.FC = () => {
           accept=".pdf"
           disabled={parsing}
           onChange={handleFileUpload}
-          aria-label="Качи CV в PDF формат"
+          aria-label={t('uploadCv')}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
         <div className="flex flex-col items-center justify-center space-y-3">
@@ -271,36 +274,36 @@ export const ProfileView: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-ink mb-1">
-              {parsing ? 'Анализираме вашето CV...' : 'Качи CV в PDF формат'}
+              {parsing ? t('analysing') : t('uploadCv')}
             </h2>
             <p className="text-sm text-muted max-w-sm mx-auto">
-              Кликнете или плъзнете файл тук. Ще извлечем автоматично вашите практически умения и години опит.
+              {t('uploadHint')}
             </p>
           </div>
         </div>
       </div>
 
       <div className="p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6">
-        <h2 className={sectionLabel}>Лична и професионална информация</h2>
+        <h2 className={sectionLabel}>{t('personal')}</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="pf-name" className={`block ${sectionLabel} mb-1.5`}>
-              Пълно име
+              {t('fullName')}
             </label>
             <input
               id="pf-name"
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Петър Иванов"
+              placeholder={t('fullNamePh')}
               className={inputCls}
             />
           </div>
 
           <div>
             <label htmlFor="pf-title" className={`block ${sectionLabel} mb-1.5`}>
-              Настояща или последна позиция
+              {t('currentTitle')}
             </label>
             <input
               id="pf-title"
@@ -315,7 +318,7 @@ export const ProfileView: React.FC = () => {
 
         <div>
           <label htmlFor="pf-years" className={`block ${sectionLabel} mb-1.5`}>
-            Години общ професионален опит
+            {t('years')}
           </label>
           <div className="flex items-center gap-3">
             <input
@@ -327,20 +330,20 @@ export const ProfileView: React.FC = () => {
               onChange={(e) => setExperienceYears(Number(e.target.value))}
               className={`${inputCls} w-28 font-mono`}
             />
-            <span className="text-base text-muted">години</span>
+            <span className="text-base text-muted">{t('yearsUnit')}</span>
           </div>
         </div>
 
         <div>
           <label htmlFor="pf-summary" className={`block ${sectionLabel} mb-1.5`}>
-            Кратко професионално резюме
+            {t('summary')}
           </label>
           <textarea
             id="pf-summary"
             rows={3}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
-            placeholder="Опитен инженер с фокус върху Agentic AI системи, LLM orchestration и Python..."
+            placeholder={t('summaryPh')}
             className="w-full bg-surface border border-muted/70 rounded px-3.5 py-2.5 text-base text-ink placeholder:text-muted focus:border-ink resize-none leading-relaxed"
           />
         </div>
@@ -348,9 +351,9 @@ export const ProfileView: React.FC = () => {
         <div className="pt-4 border-t border-line space-y-3">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="pf-skill" className={sectionLabel}>
-              Технически умения (<span className="font-mono">{skills.length}</span>)
+              {t('skills')} (<span className="font-mono">{skills.length}</span>)
             </label>
-            <span className="text-sm text-muted">Натиснете Enter за добавяне</span>
+            <span className="text-sm text-muted">{t('pressEnter')}</span>
           </div>
 
           <div className={tagBox}>
@@ -361,8 +364,8 @@ export const ProfileView: React.FC = () => {
                   type="button"
                   onClick={() => handleRemoveSkill(skill)}
                   className={tagRemove}
-                  aria-label={`Премахни ${skill}`}
-                  title="Премахни"
+                  aria-label={t('removeItem', { name: skill })}
+                  title={t('remove')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -383,14 +386,14 @@ export const ProfileView: React.FC = () => {
                     addSkillsList(text);
                   }
                 }}
-                placeholder="Добави умение или пейстни със запетаи..."
+                placeholder={t('addSkillPh')}
                 className={tagInput}
               />
               {newSkill.trim() && (
                 <button
                   type="button"
                   onClick={handleAddSkill}
-                  aria-label="Добави умение"
+                  aria-label={t('addSkill')}
                   className={addBtn}
                 >
                   <Plus className="w-4 h-4" />
@@ -403,7 +406,7 @@ export const ProfileView: React.FC = () => {
         <div className="pt-4 border-t border-line space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <label htmlFor="pf-role" className={sectionLabel}>
-              Търсени роли (<span className="font-mono">{targetRoles.length}</span>)
+              {t('roles')} (<span className="font-mono">{targetRoles.length}</span>)
             </label>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -411,7 +414,7 @@ export const ProfileView: React.FC = () => {
                 onClick={() => setHelperOpen(true)}
                 className="min-h-[44px] px-2.5 rounded border border-muted/70 bg-surface text-sm font-semibold text-ink hover:bg-subtle"
               >
-                Помощ от AI
+                {t('aiHelp')}
               </button>
               {[
                 'Agentic AI Engineer',
@@ -440,8 +443,8 @@ export const ProfileView: React.FC = () => {
                   type="button"
                   onClick={() => handleRemoveRole(role)}
                   className={tagRemove}
-                  aria-label={`Премахни ${role}`}
-                  title="Премахни"
+                  aria-label={t('removeItem', { name: role })}
+                  title={t('remove')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -462,14 +465,14 @@ export const ProfileView: React.FC = () => {
                     addRolesList(text);
                   }
                 }}
-                placeholder="Добави роля или пейстни със запетаи..."
+                placeholder={t('addRolePh')}
                 className={tagInput}
               />
               {newRole.trim() && (
                 <button
                   type="button"
                   onClick={handleAddRole}
-                  aria-label="Добави роля"
+                  aria-label={t('addRole')}
                   className={addBtn}
                 >
                   <Plus className="w-4 h-4" />
@@ -481,7 +484,7 @@ export const ProfileView: React.FC = () => {
 
         <div className="pt-4 border-t border-line space-y-3">
           <label htmlFor="pf-lang" className={`block ${sectionLabel}`}>
-            Говорими езици (<span className="font-mono">{languages.length}</span>)
+            {t('languages')} (<span className="font-mono">{languages.length}</span>)
           </label>
 
           <div className={tagBox}>
@@ -492,8 +495,8 @@ export const ProfileView: React.FC = () => {
                   type="button"
                   onClick={() => handleRemoveLanguage(lang)}
                   className={tagRemove}
-                  aria-label={`Премахни ${lang}`}
-                  title="Премахни"
+                  aria-label={t('removeItem', { name: lang })}
+                  title={t('remove')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -507,14 +510,14 @@ export const ProfileView: React.FC = () => {
                 value={newLanguage}
                 onChange={(e) => setNewLanguage(e.target.value)}
                 onKeyDown={handleAddLanguage}
-                placeholder="Добави език..."
+                placeholder={t('addLangPh')}
                 className={`${tagInput} w-36`}
               />
               {newLanguage.trim() && (
                 <button
                   type="button"
                   onClick={handleAddLanguage}
-                  aria-label="Добави език"
+                  aria-label={t('addLang')}
                   className={addBtn}
                 >
                   <Plus className="w-4 h-4" />

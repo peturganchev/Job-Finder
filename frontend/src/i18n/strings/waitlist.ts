@@ -1,0 +1,36 @@
+import { defineStrings } from '..';
+
+export const waitlistStrings = defineStrings({
+  en: {
+    submitError: 'Something went wrong sending your request.',
+    close: 'Close',
+    receivedTitle: 'Request received',
+    receivedBody1: 'Thank you! Your early-access request for ',
+    receivedBody2: ' has been added to the waiting list. You will get a confirmation at the email you provided.',
+    title: 'Request access',
+    intro: 'Join the early-access list for Job-Finder.',
+    fullName: 'Full name *',
+    namePlaceholder: 'Jane Smith',
+    email: 'Email address *',
+    notesLabel: 'Desired role / technologies / note',
+    notesPlaceholder: 'E.g. AI Engineer, Python, LangChain, remote roles...',
+    sending: 'Sending...',
+    submit: 'Send request',
+  },
+  bg: {
+    submitError: 'Възникна грешка при изпращане на заявката.',
+    close: 'Затвори',
+    receivedTitle: 'Заявката е приета',
+    receivedBody1: 'Благодарим ви! Вашата заявка за ранен достъп до ',
+    receivedBody2: ' беше записана в списъка на чакащите. Ще получите потвърждение на посочения имейл.',
+    title: 'Поискай достъп',
+    intro: 'Включете се в списъка за ранен достъп до Job-Finder.',
+    fullName: 'Две имена *',
+    namePlaceholder: 'Иван Иванов',
+    email: 'Имейл адрес *',
+    notesLabel: 'Желана роля / Технологии / Бележка',
+    notesPlaceholder: 'Напр. AI Engineer, Python, LangChain, Remote позиции...',
+    sending: 'Изпращане...',
+    submit: 'Изпрати заявка',
+  },
+});

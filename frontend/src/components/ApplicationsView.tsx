@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApplicationStatus, Job } from '../types';
+import { useT } from '../i18n';
+import { jobsStrings } from '../i18n/strings/jobs';
+
+type Key = keyof typeof jobsStrings.en;
+type T = (key: Key, vars?: Record<string, string | number>) => string;
 
 interface ApplicationsViewProps {
   jobs: Job[];
@@ -9,32 +14,32 @@ interface ApplicationsViewProps {
 
 type ActiveStage = 'offer' | 'interview' | 'applied' | 'saved';
 
-const STAGE_LABEL: Partial<Record<ApplicationStatus, string>> = {
-  saved: 'Запазени',
-  applied: 'Кандидатствал',
-  interview: 'Интервю',
-  offer: 'Оферта',
-  rejected: 'Отказали',
-  archived: 'Архивирана',
+const STAGE_LABEL: Partial<Record<ApplicationStatus, Key>> = {
+  saved: 'stageSavedPl',
+  applied: 'stageApplied',
+  interview: 'stageInterview',
+  offer: 'stageOffer',
+  rejected: 'stageRejectedPl',
+  archived: 'stageArchived',
 };
 
 const SECTIONS: ActiveStage[] = ['offer', 'interview', 'applied', 'saved'];
 
-const SUMMARY: { status: ActiveStage; title: string; hint: string }[] = [
-  { status: 'saved', title: '1 · Запазени', hint: 'още не си кандидатствал' },
-  { status: 'applied', title: '2 · Кандидатствал', hint: 'чакаш отговор' },
-  { status: 'interview', title: '3 · Интервю', hint: 'предстои разговор' },
-  { status: 'offer', title: '4 · Оферта', hint: 'чака твоето решение' },
+const SUMMARY: { status: ActiveStage; title: Key; hint: Key }[] = [
+  { status: 'saved', title: 'sumSaved', hint: 'sumSavedHint' },
+  { status: 'applied', title: 'sumApplied', hint: 'sumAppliedHint' },
+  { status: 'interview', title: 'sumInterview', hint: 'sumInterviewHint' },
+  { status: 'offer', title: 'sumOffer', hint: 'sumOfferHint' },
 ];
 
-const MOVE_ITEMS: { status: ApplicationStatus; label: string; muted?: boolean }[] = [
-  { status: 'saved', label: 'Запазени' },
-  { status: 'applied', label: 'Кандидатствал' },
-  { status: 'interview', label: 'Интервю' },
-  { status: 'offer', label: 'Оферта' },
-  { status: 'rejected', label: 'Отказаха ми', muted: true },
-  { status: 'archived', label: 'Отказах се · архивирай', muted: true },
-  { status: 'new', label: 'Върни в „Обяви“', muted: true },
+const MOVE_ITEMS: { status: ApplicationStatus; label: Key; muted?: boolean }[] = [
+  { status: 'saved', label: 'stageSavedPl' },
+  { status: 'applied', label: 'stageApplied' },
+  { status: 'interview', label: 'stageInterview' },
+  { status: 'offer', label: 'stageOffer' },
+  { status: 'rejected', label: 'moveRejected', muted: true },
+  { status: 'archived', label: 'moveArchived', muted: true },
+  { status: 'new', label: 'backToJobs', muted: true },
 ];
 
 function daysSince(job: Job): number | null {
@@ -45,28 +50,28 @@ function daysSince(job: Job): number | null {
   return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 
-function ago(days: number): string {
-  if (days === 0) return 'днес';
-  if (days === 1) return 'вчера';
-  return `преди ${days} дни`;
+function ago(days: number, t: T): string {
+  if (days === 0) return t('today');
+  if (days === 1) return t('yesterday');
+  return t('daysAgo', { n: days });
 }
 
-function contextLine(job: Job): string {
+function contextLine(job: Job, t: T): string {
   const d = daysSince(job);
   switch (job.status) {
     case 'applied':
-      if (d === null) return 'Кандидатствал';
-      return d >= 7 ? `Без отговор от ${d} дни` : `Кандидатствал ${ago(d)}`;
+      if (d === null) return t('stageApplied');
+      return d >= 7 ? t('noReplySince', { n: d }) : t('appliedAgo', { ago: ago(d, t) });
     case 'interview':
-      return d === null ? 'Интервю' : `Интервю · обновено ${ago(d)}`;
+      return d === null ? t('stageInterview') : t('interviewUpdated', { ago: ago(d, t) });
     case 'offer':
-      return d === null ? 'Оферта' : `Оферта · обновено ${ago(d)}`;
+      return d === null ? t('stageOffer') : t('offerUpdated', { ago: ago(d, t) });
     case 'saved':
-      return d === null ? 'Запазена' : `Запазена ${ago(d)}`;
+      return d === null ? t('stageSaved') : t('savedAgo', { ago: ago(d, t) });
     case 'rejected':
-      return d === null ? 'Отказ' : `Отказ · ${ago(d)}`;
+      return d === null ? t('rejectedWord') : t('rejectedAgo', { ago: ago(d, t) });
     case 'archived':
-      return d === null ? 'Архивирана' : `Архивирана ${ago(d)}`;
+      return d === null ? t('stageArchived') : t('archivedAgo', { ago: ago(d, t) });
     default:
       return '';
   }
@@ -89,6 +94,7 @@ interface RowProps {
 }
 
 function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps) {
+  const t = useT(jobsStrings);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -159,11 +165,11 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
           job.status === 'offer' || job.status === 'interview' ? 'font-semibold text-ink' : 'text-muted'
         }`}
       >
-        {contextLine(job)}
+        {contextLine(job, t)}
       </div>
       <div
         className={`w-9 flex-none text-right font-mono text-[15px] font-medium ${scoreClass(job.match_score)}`}
-        title="Съвпадение с профила"
+        title={t('matchWithProfileTitle')}
       >
         {job.match_score != null ? Math.round(job.match_score) : '—'}
       </div>
@@ -177,7 +183,7 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
           open ? 'border-ink' : 'border-line'
         }`}
       >
-        {STAGE_LABEL[job.status] ?? job.status}
+        {STAGE_LABEL[job.status] ? t(STAGE_LABEL[job.status]!) : job.status}
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 9l6 6 6-6" />
         </svg>
@@ -186,12 +192,12 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
         <div
           ref={menuRef}
           role="menu"
-          aria-label="Премести в етап"
+          aria-label={t('moveToStage')}
           onKeyDown={onMenuKey}
           className="absolute right-4 top-[calc(100%-8px)] z-10 flex w-60 flex-col rounded-lg border border-line bg-surface p-1.5"
         >
           <div className="px-2.5 pb-1.5 pt-2 text-xs font-bold uppercase tracking-wider text-muted">
-            Премести в
+            {t('moveTo')}
           </div>
           {MOVE_ITEMS.map((item, i) => {
             const current = item.status === job.status;
@@ -207,7 +213,7 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
                     current ? 'bg-subtle font-bold text-ink' : item.muted ? 'text-muted' : 'text-ink'
                   }`}
                 >
-                  {item.label}
+                  {t(item.label)}
                   {current && (
                     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -224,6 +230,7 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
 }
 
 export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: ApplicationsViewProps) {
+  const t = useT(jobsStrings);
   const [openId, setOpenId] = useState<string | number | null>(null);
 
   const byStatus = useMemo(() => {
@@ -251,16 +258,16 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-7 px-4 py-8 font-sans text-ink sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">Кандидатури</h1>
+        <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">{t('applicationsTitle')}</h1>
         <p className="text-[15px] text-muted">
-          Само обявите, по които си предприел нещо. Новите стоят в „Обяви“.
+          {t('applicationsHint')}
         </p>
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-px overflow-hidden rounded-lg border border-line bg-line">
         {SUMMARY.map((s) => (
           <div key={s.status} className="flex flex-col gap-1 bg-surface px-5 py-4">
-            <div className="text-sm font-semibold text-muted">{s.title}</div>
+            <div className="text-sm font-semibold text-muted">{t(s.title)}</div>
             <div
               className={`font-mono text-4xl font-semibold leading-tight ${
                 s.status === 'offer' ? 'text-accent' : 'text-ink'
@@ -268,14 +275,14 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
             >
               {byStatus[s.status]?.length ?? 0}
             </div>
-            <div className="text-sm text-muted">{s.hint}</div>
+            <div className="text-sm text-muted">{t(s.hint)}</div>
           </div>
         ))}
       </div>
 
       {total === 0 && (
         <p className="rounded-lg border border-line bg-surface px-5 py-4 text-[15px] text-muted">
-          Още нямаш кандидатури. Запази или отбележи обява от „Обяви“.
+          {t('noApplications')}
         </p>
       )}
 
@@ -285,7 +292,7 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
         return (
           <section key={s} className="flex flex-col gap-2.5">
             <h2 className="flex items-baseline gap-2.5 text-[13px] font-bold uppercase tracking-wider text-muted">
-              <span className="text-ink">{STAGE_LABEL[s]}</span>
+              <span className="text-ink">{t(STAGE_LABEL[s]!)}</span>
               <span className="font-mono font-medium">{list.length}</span>
             </h2>
             <div className="rounded-lg border border-line bg-surface">{renderRows(list)}</div>
@@ -296,7 +303,7 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
       {closed.length > 0 && (
         <details className="group flex flex-col gap-2.5">
           <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 rounded-lg border border-line px-5 hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
-            <span className="font-bold">Приключени ({closed.length})</span>
+            <span className="font-bold">{t('closed', { n: closed.length })}</span>
             <svg aria-hidden="true" className="flex-none text-muted transition-transform group-open:rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 6l6 6-6 6" />
             </svg>

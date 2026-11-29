@@ -4,6 +4,8 @@ import { apiGetSettings, apiUpdateSettings, apiVerifyGeminiKey, type SettingsDat
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { LANGS, useLang, useT } from '../i18n';
+import { settingsStrings } from '../i18n/strings/settings';
 
 interface SettingsViewProps {
   onOpenAdmin: () => void;
@@ -31,6 +33,8 @@ const DEFAULT_BLACKLIST_TITLES = [
 export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode, onUIModeChange, onSettingsSaved }) => {
   const { session, isWaitlistAdmin } = useAuth();
   const { showSuccess, showError } = useToast();
+  const t = useT(settingsStrings);
+  const { lang, setLang } = useLang();
 
   // Settings State
   const [loading, setLoading] = useState<boolean>(false);
@@ -152,7 +156,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
     if (!keyToTest && !maskedKey) {
       setKeyValidationStatus({
         valid: false,
-        message: 'Моля, въведете API ключ преди тестване.',
+        message: t('enterKey'),
       });
       return;
     }
@@ -174,7 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
     } catch (err: unknown) {
       setKeyValidationStatus({
         valid: false,
-        message: err instanceof Error ? err.message : 'Грешка при верификация.',
+        message: err instanceof Error ? err.message : t('verifyError'),
       });
     } finally {
       setVerifyingKey(false);
@@ -249,7 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       }
 
       const res = await apiUpdateSettings(payload, session?.access_token);
-      const successText = res.message || 'Настройките бяха запазени успешно!';
+      const successText = res.message || t('saved');
       setStatusMsg({
         type: 'success',
         text: successText,
@@ -260,7 +264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         setApiKeyInput('');
       }
     } catch (err: unknown) {
-      const errorText = err instanceof Error ? err.message : 'Грешка при запис на настройките.';
+      const errorText = err instanceof Error ? err.message : t('saveError');
       setStatusMsg({
         type: 'error',
         text: errorText,
@@ -292,10 +296,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
-            Настройки
+            {t('title')}
           </h1>
           <p className="text-base text-muted">
-            Източници, филтри за изключване, тема и Gemini ключ.
+            {t('subtitle')}
           </p>
         </div>
 
@@ -308,12 +312,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           {saving ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Запазване...</span>
+              <span>{t('saving')}</span>
             </>
           ) : (
             <>
               <Save className="w-4 h-4" />
-              <span>Запази настройките</span>
+              <span>{t('save')}</span>
             </>
           )}
         </button>
@@ -336,9 +340,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       {isWaitlistAdmin && (
         <div className="p-4 rounded-lg bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className={sectionLabel}>Достъп за нови потребители</h2>
+            <h2 className={sectionLabel}>{t('accessTitle')}</h2>
             <p className="text-sm text-muted mt-1">
-              Можете да одобрявате чакащи потребители от списъка с чакащи (Waitlist).
+              {t('accessBody')}
             </p>
           </div>
           <button
@@ -346,21 +350,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             onClick={onOpenAdmin}
             className="min-h-[44px] px-3.5 rounded bg-ink text-surface text-sm font-bold shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            Отвори Waitlist
+            {t('openWaitlist')}
           </button>
         </div>
       )}
 
+      <section className={card} aria-labelledby="st-lang">
+        <div>
+          <h2 id="st-lang" className={sectionLabel}>{t('languageTitle')}</h2>
+          <p className="text-sm text-muted mt-1">{t('languageBody')}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-labelledby="st-lang">
+          {LANGS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={lang === opt.id}
+              onClick={() => setLang(opt.id)}
+              className={`min-h-[44px] px-4 rounded border text-left flex items-center justify-between gap-2 text-base font-semibold ${
+                lang === opt.id
+                  ? 'border-ink bg-subtle text-ink'
+                  : 'border-line bg-transparent text-muted hover:text-ink hover:bg-subtle'
+              }`}
+            >
+              <span>{opt.label}</span>
+              {lang === opt.id && <span className="text-sm font-medium text-muted">{t('active')}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className={card} aria-labelledby="st-theme">
         <div>
-          <h2 id="st-theme" className={sectionLabel}>Тема</h2>
-          <p className="text-sm text-muted mt-1">Светла или тъмна тема на интерфейса</p>
+          <h2 id="st-theme" className={sectionLabel}>{t('themeTitle')}</h2>
+          <p className="text-sm text-muted mt-1">{t('themeBody')}</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-labelledby="st-theme">
           {([
-            { id: 'light', label: 'Светла', icon: <Sun className="w-4 h-4" /> },
-            { id: 'dark', label: 'Тъмна', icon: <Moon className="w-4 h-4" /> },
+            { id: 'light', label: t('light'), icon: <Sun className="w-4 h-4" /> },
+            { id: 'dark', label: t('dark'), icon: <Moon className="w-4 h-4" /> },
           ] as const).map((opt) => (
             <button
               key={opt.id}
@@ -378,7 +409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
                 {opt.icon}
                 <span>{opt.label}</span>
               </span>
-              {theme === opt.id && <span className="text-sm font-medium text-muted">Активна</span>}
+              {theme === opt.id && <span className="text-sm font-medium text-muted">{t('active')}</span>}
             </button>
           ))}
         </div>
@@ -386,9 +417,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
 
       <section className={card} aria-labelledby="st-sources">
         <div>
-          <h2 id="st-sources" className={sectionLabel}>Източници за сканиране</h2>
+          <h2 id="st-sources" className={sectionLabel}>{t('sourcesTitle')}</h2>
           <p className="text-sm text-muted mt-1">
-            Изберете платформите, които се сканират при търсене, и броя обяви от всяка.
+            {t('sourcesBody')}
           </p>
         </div>
 
@@ -439,8 +470,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
 
         <div className="pt-4 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <label htmlFor="st-max" className="block text-base font-semibold text-ink">Максимум обяви на източник</label>
-            <span className="text-sm text-muted">Колко обяви най-много да се извличат от всеки сайт</span>
+            <label htmlFor="st-max" className="block text-base font-semibold text-ink">{t('maxJobs')}</label>
+            <span className="text-sm text-muted">{t('maxJobsBody')}</span>
           </div>
           <select
             id="st-max"
@@ -452,9 +483,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             }}
             className={`${inputCls} sm:w-auto min-w-[200px]`}
           >
-            <option value={25}>25 позиции (препоръчително)</option>
-            <option value={50}>50 позиции</option>
-            <option value={100}>100 позиции (максимум)</option>
+            <option value={25}>{t('jobs25')}</option>
+            <option value={50}>{t('jobs50')}</option>
+            <option value={100}>{t('jobs100')}</option>
           </select>
         </div>
       </section>
@@ -463,13 +494,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         <div>
           <h2 id="st-gemini" className={sectionLabel}>Gemini</h2>
           <p className="text-sm text-muted mt-1">
-            Вашият API ключ се използва за оценка на съответствието, резюмета и мотивационни писма.
+            {t('geminiBody')}
           </p>
         </div>
 
         <div className="space-y-2">
           <label htmlFor="st-key" className="block text-base font-semibold text-ink">
-            Gemini API ключ
+            {t('geminiKey')}
           </label>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -478,13 +509,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
                 type={showKey ? 'text' : 'password'}
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={maskedKey ? `Активен ключ: ${maskedKey}` : 'AIzaSy... въведете вашия ключ'}
+                placeholder={maskedKey ? t('activeKey', { key: maskedKey }) : t('keyPh')}
                 className={`${inputCls} pr-12 font-mono`}
               />
               <button
                 type="button"
                 onClick={() => setShowKey(!showKey)}
-                aria-label={showKey ? 'Скрий ключа' : 'Покажи ключа'}
+                aria-label={showKey ? t('hideKey') : t('showKey')}
                 className="absolute right-0 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-muted hover:text-ink"
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -498,7 +529,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
               className={secondaryBtn}
             >
               {verifyingKey && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Тествай ключа</span>
+              <span>{t('testKey')}</span>
             </button>
           </div>
 
@@ -519,7 +550,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
 
         <div className="pt-4 border-t border-line space-y-2">
           <label htmlFor="st-model" className="block text-base font-semibold text-ink">
-            Gemini модел
+            {t('geminiModel')}
           </label>
           <div className="flex gap-2">
             <select
@@ -530,7 +561,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             >
               {availableModels.map((m) => (
                 <option key={m} value={m}>
-                  {m} {m === 'gemini-3.5-flash' ? '(препоръчителен)' : ''}
+                  {m} {m === 'gemini-3.5-flash' ? t('recommended') : ''}
                 </option>
               ))}
             </select>
@@ -538,7 +569,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
               type="button"
               onClick={handleVerifyKey}
               disabled={verifyingKey || (!apiKeyInput.trim() && !maskedKey)}
-              title="Зарежда актуалните модели за въведения или записания ключ"
+              title={t('loadModelsTitle')}
               className={secondaryBtn}
             >
               {verifyingKey ? (
@@ -546,11 +577,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" />
               )}
-              <span>Зареди модели</span>
+              <span>{t('loadModels')}</span>
             </button>
           </div>
           <p className="text-sm text-muted">
-            Списъкът показва реално достъпните модели за вашия акаунт в Google AI Studio.
+            {t('modelsHint')}
           </p>
         </div>
       </section>
@@ -558,9 +589,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       <section className={card} aria-labelledby="st-bl-titles">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 id="st-bl-titles" className={sectionLabel}>Изключени заглавия</h2>
+            <h2 id="st-bl-titles" className={sectionLabel}>{t('blTitles')}</h2>
             <p className="text-sm text-muted mt-1">
-              Обяви, чието заглавие съдържа тези термини, се прескачат автоматично
+              {t('blTitlesBody')}
             </p>
           </div>
 
@@ -569,19 +600,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
             onClick={() => setBlacklistTitles(DEFAULT_BLACKLIST_TITLES)}
             className="min-h-[44px] text-sm text-muted hover:text-ink underline self-start sm:self-auto"
           >
-            Възстанови по подразбиране
+            {t('restoreDefault')}
           </button>
         </div>
 
         <div className={tagBox}>
-          {blacklistTitles.map((t) => (
-            <span key={t} className={tagCls}>
-              <span>{t}</span>
+          {blacklistTitles.map((title) => (
+            <span key={title} className={tagCls}>
+              <span>{title}</span>
               <button
                 type="button"
-                onClick={() => setBlacklistTitles(blacklistTitles.filter((item) => item !== t))}
+                onClick={() => setBlacklistTitles(blacklistTitles.filter((item) => item !== title))}
                 className={tagRemove}
-                aria-label={`Премахни ${t}`}
+                aria-label={t('removeItem', { name: title })}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -591,7 +622,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
             <input
               type="text"
-              aria-label="Добави нежелана позиция"
+              aria-label={t('addTitleAria')}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               onKeyDown={(e) => {
@@ -607,14 +638,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
                   addTitleTags(text);
                 }
               }}
-              placeholder="Добави нежелана позиция (или със запетаи)..."
+              placeholder={t('addTitlePh')}
               className={tagInput}
             />
             {newTitle.trim() && (
               <button
                 type="button"
                 onClick={() => addTitleTags(newTitle)}
-                aria-label="Добави"
+                aria-label={t('add')}
                 className={addBtn}
               >
                 <Plus className="w-4 h-4" />
@@ -626,9 +657,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
 
       <section className={card} aria-labelledby="st-bl-companies">
         <div>
-          <h2 id="st-bl-companies" className={sectionLabel}>Изключени компании</h2>
+          <h2 id="st-bl-companies" className={sectionLabel}>{t('blCompanies')}</h2>
           <p className="text-sm text-muted mt-1">
-            Обяви от тези работодатели няма да бъдат записвани в каталога
+            {t('blCompaniesBody')}
           </p>
         </div>
 
@@ -640,7 +671,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
                 type="button"
                 onClick={() => setBlacklistCompanies(blacklistCompanies.filter((item) => item !== c))}
                 className={tagRemove}
-                aria-label={`Премахни ${c}`}
+                aria-label={t('removeItem', { name: c })}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -650,7 +681,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
             <input
               type="text"
-              aria-label="Добави компания за изключване"
+              aria-label={t('addCompanyAria')}
               value={newCompany}
               onChange={(e) => setNewCompany(e.target.value)}
               onKeyDown={(e) => {
@@ -666,14 +697,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
                   addCompanyTags(text);
                 }
               }}
-              placeholder="Добави компания за изключване..."
+              placeholder={t('addCompanyPh')}
               className={tagInput}
             />
             {newCompany.trim() && (
               <button
                 type="button"
                 onClick={() => addCompanyTags(newCompany)}
-                aria-label="Добави"
+                aria-label={t('add')}
                 className={addBtn}
               >
                 <Plus className="w-4 h-4" />
@@ -684,12 +715,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       </section>
 
       <section className={card} aria-labelledby="st-defaults">
-        <h2 id="st-defaults" className={sectionLabel}>Параметри на търсене по подразбиране</h2>
+        <h2 id="st-defaults" className={sectionLabel}>{t('defaultsTitle')}</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="st-loc" className="block text-base font-semibold text-ink mb-1.5">
-              Основна локация (България и LinkedIn)
+              {t('mainLocation')}
             </label>
             <select
               id="st-loc"
@@ -697,17 +728,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
               onChange={(e) => setLocation(e.target.value)}
               className={inputCls}
             >
-              <option value="Bulgaria">България (всички локации)</option>
-              <option value="Sofia">София (Sofia)</option>
-              <option value="Plovdiv">Пловдив (Plovdiv)</option>
-              <option value="Varna">Варна (Varna)</option>
-              <option value="Remote">Само дистанционно (Remote)</option>
+              <option value="Bulgaria">{t('locBulgaria')}</option>
+              <option value="Sofia">{t('locSofia')}</option>
+              <option value="Plovdiv">{t('locPlovdiv')}</option>
+              <option value="Varna">{t('locVarna')}</option>
+              <option value="Remote">{t('locRemote')}</option>
             </select>
           </div>
 
           <div>
             <label htmlFor="st-remote" className="block text-base font-semibold text-ink mb-1.5">
-              Дистанционна локация (Remote портали)
+              {t('remoteLocation')}
             </label>
             <select
               id="st-remote"
@@ -715,11 +746,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
               onChange={(e) => setRemoteLocation(e.target.value)}
               className={inputCls}
             >
-              <option value="Worldwide">Worldwide (глобално дистанционно)</option>
-              <option value="European Union">European Union (Европейски съюз)</option>
-              <option value="Europe">Europe (Европа общо)</option>
-              <option value="UK">UK (Великобритания)</option>
-              <option value="USA">USA (САЩ)</option>
+              <option value="Worldwide">{t('remWorldwide')}</option>
+              <option value="European Union">{t('remEU')}</option>
+              <option value="Europe">{t('remEurope')}</option>
+              <option value="UK">{t('remUK')}</option>
+              <option value="USA">{t('remUSA')}</option>
             </select>
           </div>
         </div>

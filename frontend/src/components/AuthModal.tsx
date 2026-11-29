@@ -3,6 +3,8 @@ import { X, Lock, Mail, Loader2, AlertCircle, CheckCircle2, ShieldAlert } from '
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { apiCheckWaitlist } from '../lib/api';
+import { useT } from '../i18n';
+import { authStrings } from '../i18n/strings/auth';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -20,6 +22,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   prefilledEmail = '',
 }) => {
   const { signIn, signUp, session } = useAuth();
+  const t = useT(authStrings);
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
   const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState('');
@@ -66,13 +69,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanEmail = email.trim();
 
     if (mode === 'signup' && password !== confirmPassword) {
-      setErrorMsg('Паролите не съвпадат.');
+      setErrorMsg(t('passwordsMismatch'));
       setLoading(false);
       return;
     }
 
     if (password.length < 6) {
-      setErrorMsg('Паролата трябва да бъде поне 6 символа.');
+      setErrorMsg(t('passwordTooShort'));
       setLoading(false);
       return;
     }
@@ -87,7 +90,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (session?.user) {
           const { error: updateErr } = await supabase.auth.updateUser({ password });
           if (updateErr) throw updateErr;
-          setSuccessMsg('Паролата е зададена успешно! Влизане в таблото...');
+          setSuccessMsg(t('passwordSet'));
           setTimeout(() => {
             onClose();
             window.location.href = window.location.origin + '/#jobs';
@@ -99,7 +102,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const check = await apiCheckWaitlist(cleanEmail);
         if (!check.allowed) {
           setIsWaitlistBlocked(true);
-          setErrorMsg(check.message || 'Този имейл адрес не е в списъка с одобрени потребители. Моля, първо заявете ранен достъп през Waitlist.');
+          setErrorMsg(check.message || t('notApproved'));
           setLoading(false);
           return;
         }
@@ -123,20 +126,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           // Immediately auto-signin so the user lands straight inside the dashboard
           const { error: signInErr } = await signIn(cleanEmail, password);
           if (signInErr) {
-            setSuccessMsg('Регистрацията е успешна! Можете да влезете в профила си.');
+            setSuccessMsg(t('signupDone'));
             setMode('signin');
             return;
           }
         }
 
-        setSuccessMsg('Добре дошли! Влизане в таблото...');
+        setSuccessMsg(t('welcome'));
         setTimeout(() => {
           onClose();
           window.location.href = window.location.origin + '/#jobs';
         }, 800);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Грешка при автентикация.';
+      const msg = err instanceof Error ? err.message : t('authError');
       setErrorMsg(msg);
     } finally {
       setLoading(false);
@@ -164,14 +167,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <button
           type="button"
           onClick={handleClose}
-          aria-label="Затвори"
+          aria-label={t('close')}
           className="absolute top-3 right-3 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="w-5 h-5" />
         </button>
 
         <h2 id="auth-modal-title" className="text-2xl font-extrabold tracking-tight text-ink mb-4 pr-10">
-          {mode === 'signin' ? 'Вход' : 'Регистрация'}
+          {mode === 'signin' ? t('signIn') : t('signUp')}
         </h2>
 
         <div className="flex border-b border-line mb-6" role="tablist">
@@ -184,7 +187,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               mode === 'signin' ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
             }`}
           >
-            Вход
+            {t('signIn')}
           </button>
           <button
             type="button"
@@ -195,7 +198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               mode === 'signup' ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
             }`}
           >
-            Регистрация и парола
+            {t('signUpTab')}
           </button>
         </div>
 
@@ -218,7 +221,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     }}
                     className="min-h-[44px] text-ink font-semibold underline underline-offset-2 text-sm"
                   >
-                    Подайте заявка за достъп сега
+                    {t('requestNow')}
                   </button>
                 </div>
               )}
@@ -237,11 +240,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="auth-email" className="block text-[13px] font-semibold uppercase tracking-wider text-muted">
-                Имейл адрес
+                {t('email')}
               </label>
               {prefilledEmail && mode === 'signup' && (
                 <span className="text-xs text-muted font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Одобрен за достъп
+                  <CheckCircle2 className="w-3 h-3" /> {t('approved')}
                 </span>
               )}
             </div>
@@ -261,7 +264,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div>
             <label htmlFor="auth-password" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
-              {mode === 'signup' ? 'Създай парола' : 'Парола'}
+              {mode === 'signup' ? t('createPassword') : t('password')}
             </label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
@@ -280,7 +283,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'signup' && (
             <div>
               <label htmlFor="auth-confirm" className="block text-[13px] font-semibold uppercase tracking-wider text-muted mb-1.5">
-                Потвърди паролата
+                {t('confirmPassword')}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
@@ -305,19 +308,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Зареждане...</span>
+                <span>{t('loading')}</span>
               </>
             ) : mode === 'signin' ? (
-              <span>Вход</span>
+              <span>{t('signIn')}</span>
             ) : (
-              <span>Завърши регистрацията и задай парола</span>
+              <span>{t('finishSignUp')}</span>
             )}
           </button>
         </form>
 
         <div className="mt-6 pt-5 border-t border-line text-center">
           <p className="text-sm text-muted">
-            Нямате одобрен акаунт?{' '}
+            {t('noAccount')}{' '}
             <button
               type="button"
               onClick={() => {
@@ -326,7 +329,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               }}
               className="min-h-[44px] text-ink font-semibold underline underline-offset-2"
             >
-              Поискайте достъп през Waitlist
+              {t('requestViaWaitlist')}
             </button>
           </p>
         </div>

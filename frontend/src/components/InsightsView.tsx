@@ -3,6 +3,8 @@ import { RefreshCw, Loader2, Trash2 } from 'lucide-react';
 import type { MarketStats, Job } from '../types';
 import { apiFetchMarketReport } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { localeOf, useLang, useT } from '../i18n';
+import { insightsStrings } from '../i18n/strings/insights';
 
 interface InsightsViewProps {
   stats: MarketStats | null;
@@ -32,6 +34,19 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   onRefreshStats,
 }) => {
   const { session } = useAuth();
+  const t = useT(insightsStrings);
+  const { lang } = useLang();
+  // Render a translated string with one value in a styled span ({v} marks its position)
+  const withValue = (key: Parameters<typeof t>[0], value: React.ReactNode, cls: string, vars?: Record<string, string | number>) => {
+    const [before, after = ''] = t(key, { ...vars, v: '{v}' }).split('{v}');
+    return (
+      <>
+        {before}
+        <span className={cls}>{value}</span>
+        {after}
+      </>
+    );
+  };
   const uid = session?.user?.id ?? 'anon';
   const REPORT_STORAGE_KEY = `${REPORT_STORAGE_PREFIX}:${uid}`;
   const REPORT_TIME_KEY = `${REPORT_STORAGE_PREFIX}_time:${uid}`;
@@ -73,7 +88,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         // ignore
       }
     } catch (e: unknown) {
-      setReportError(e instanceof Error ? e.message : 'Грешка при генериране на отчета.');
+      setReportError(e instanceof Error ? e.message : t('reportError'));
     } finally {
       setLoadingReport(false);
     }
@@ -127,10 +142,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
       <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
-            Анализ
+            {t('title')}
           </h1>
           <p className="text-base text-muted">
-            Пазарни изисквания и статистика от активните обяви за AI/ML роли.
+            {t('subtitle')}
           </p>
         </div>
 
@@ -146,7 +161,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               }}
               className="w-4 h-4"
             />
-            <span className="font-medium">Без дубликати (фирма + длъжност)</span>
+            <span className="font-medium">{t('dedupe')}</span>
           </label>
 
           <button
@@ -156,67 +171,64 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             className="min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold flex items-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
-            <span>{loadingStats ? 'Анализиране...' : 'Обнови статистиката'}</span>
+            <span>{loadingStats ? t('analysing') : t('refresh')}</span>
           </button>
         </div>
       </div>
 
       <p className="text-sm text-muted">
-        Метриките се изчисляват от реалните обяви (общо{' '}
-        <span className="font-mono text-ink font-semibold">{totalAnalyzed}</span> позиции
-        {deduplicate ? ' след премахване на дублиращи се обяви' : ' включително всички дубликати'}
-        ) от dev.bg, jobs.bg, LinkedIn, EU Remote Jobs и Hacker News.
+        {withValue(deduplicate ? 'metricsDedup' : 'metricsAll', totalAnalyzed, 'font-mono text-ink font-semibold', { n: '{v}' })}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className={card}>
           <span className={sectionLabel}>
-            {deduplicate ? 'Уникални позиции' : 'Общо позиции'}
+            {deduplicate ? t('uniquePositions') : t('totalPositions')}
           </span>
           <div className="text-3xl font-extrabold font-mono text-ink mt-2">
             {totalAnalyzed}
           </div>
           <span className="text-sm text-muted block mt-1">
-            {deduplicate ? 'Дедуплициран каталог' : 'Пълен каталог'}
+            {deduplicate ? t('dedupCatalog') : t('fullCatalog')}
           </span>
         </div>
 
         <div className={card}>
-          <span className={sectionLabel}>Среден рейтинг на съвпадение</span>
+          <span className={sectionLabel}>{t('avgMatch')}</span>
           <div className={`text-3xl font-extrabold font-mono mt-2 ${avgScore >= 80 ? 'text-accent' : 'text-ink'}`}>
             {avgScore}%
           </div>
           <span className="text-sm text-muted mt-1 block">
-            Оценени спрямо вашия профил
+            {t('scoredAgainst')}
           </span>
         </div>
 
         <div className={card}>
-          <span className={sectionLabel}>Най-търсена технология</span>
+          <span className={sectionLabel}>{t('topTech')}</span>
           <div className="text-3xl font-extrabold text-ink mt-2">
             {stats?.top_skills?.[0]?.skill || 'Python'}
           </div>
           <span className="text-sm text-muted mt-1 block">
-            Присъства в <span className="font-mono">{stats?.top_skills?.[0]?.percentage || 85}%</span> от обявите
+            {withValue('presentIn', `${stats?.top_skills?.[0]?.percentage || 85}%`, 'font-mono', { p: '{v}' })}
           </span>
         </div>
 
         <div className={card}>
-          <span className={sectionLabel}>Дистанционни роли</span>
+          <span className={sectionLabel}>{t('remoteRoles')}</span>
           <div className="text-3xl font-extrabold font-mono text-ink mt-2">
             {remotePercentage}%
           </div>
           <span className="text-sm text-muted mt-1 block">
-            <span className="font-mono">{remoteJobsCount}</span> дистанционни позиции
+            {withValue('remotePositions', remoteJobsCount, 'font-mono', { n: '{v}' })}
           </span>
         </div>
       </div>
 
       <section className="p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-6">
         <div>
-          <h2 className={sectionLabel}>Топ 15 най-търсени технологии</h2>
+          <h2 className={sectionLabel}>{t('top15')}</h2>
           <p className="text-sm text-muted mt-1">
-            Честота на споменаване в извлечените обяви за AI/ML роли
+            {t('top15Body')}
           </p>
         </div>
 
@@ -230,7 +242,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                     <span>{item.skill}</span>
                   </span>
                   <span className="text-muted font-mono text-xs">
-                    {item.count} обяви ({item.percentage}%)
+                    {t('listings', { n: item.count, p: item.percentage })}
                   </span>
                 </div>
                 <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
@@ -243,7 +255,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             ))
           ) : (
             <div className="py-8 text-center text-base text-muted">
-              Статистиката се зарежда...
+              {t('statsLoading')}
             </div>
           )}
         </div>
@@ -252,9 +264,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="p-6 rounded-lg bg-surface border border-line space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className={sectionLabel}>Разпределение по портали</h2>
+            <h2 className={sectionLabel}>{t('byPortal')}</h2>
             <span className="text-xs text-muted font-mono">
-              {SUPPORTED_PORTALS.length} портала
+              {t('portals', { n: SUPPORTED_PORTALS.length })}
             </span>
           </div>
 
@@ -280,11 +292,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         </section>
 
         <section className="p-6 rounded-lg bg-surface border border-line space-y-4">
-          <h2 className={sectionLabel}>Локация и работен режим</h2>
+          <h2 className={sectionLabel}>{t('locationMode')}</h2>
           <div className="space-y-3 pt-1">
             <div>
               <div className="flex justify-between text-sm mb-1">
-                <span className="text-ink">Remote (дистанционно)</span>
+                <span className="text-ink">{t('remote')}</span>
                 <span className="text-ink font-mono">{remotePercentage}%</span>
               </div>
               <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
@@ -293,7 +305,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             </div>
             <div>
               <div className="flex justify-between text-sm mb-1">
-                <span className="text-ink">София / България (Onsite и Hybrid)</span>
+                <span className="text-ink">{t('onsite')}</span>
                 <span className="text-ink font-mono">{100 - remotePercentage}%</span>
               </div>
               <div className="w-full bg-subtle h-2 rounded-full overflow-hidden">
@@ -308,10 +320,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className={sectionLabel}>
-              Пазарен доклад{report ? ' · запазен' : ''}
+              {report ? t('marketReportSaved') : t('marketReport')}
             </h2>
             <p className="text-sm text-muted mt-1">
-              Задълбочен анализ на изискванията, технологиите и заплатите
+              {t('reportBody')}
             </p>
           </div>
 
@@ -320,8 +332,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               <button
                 type="button"
                 onClick={handleClearReport}
-                aria-label="Изчисти запазения доклад"
-                title="Изчисти запазения доклад"
+                aria-label={t('clearReport')}
+                title={t('clearReport')}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded border border-line bg-transparent text-muted hover:text-ink hover:bg-subtle"
               >
                 <Trash2 className="w-4 h-4" />
@@ -337,10 +349,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               {loadingReport ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Генериране...</span>
+                  <span>{t('generating')}</span>
                 </>
               ) : (
-                <span>{report ? 'Обнови доклада' : 'Генерирай доклад'}</span>
+                <span>{report ? t('updateReport') : t('generateReport')}</span>
               )}
             </button>
           </div>
@@ -348,9 +360,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
         {reportGeneratedAt && (
           <div className="text-sm text-muted">
-            Последно генериран:{' '}
-            <span className="font-mono">{new Date(reportGeneratedAt).toLocaleString('bg-BG')}</span>{' '}
-            (запазен в браузъра)
+            {withValue('lastGenerated', new Date(reportGeneratedAt).toLocaleString(localeOf(lang)), 'font-mono', { date: '{v}' })}
           </div>
         )}
 

@@ -142,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setMenuOpen((v) => !v)}
               className="w-11 h-11 rounded-full border border-line bg-surface text-ink font-bold hover:bg-subtle"
             >
-              {user.email?.[0]?.toUpperCase() || 'П'}
+              {user.email?.[0]?.toUpperCase() || '?'}
             </button>
             {menuOpen && (
               <div

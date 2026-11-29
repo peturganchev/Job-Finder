@@ -53,7 +53,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (next: UITheme) => {
       if (!session?.access_token) return;
       apiUpdateSettings({ theme: next }, session.access_token).catch((err) =>
-        console.warn('Неуспешен запис на темата в акаунта:', err)
+        console.warn('Failed to save the theme to the account:', err)
       );
     },
     [session]

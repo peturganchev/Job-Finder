@@ -3,6 +3,7 @@
  */
 import { API_BASE_URL, supabase } from './supabase';
 import { getLang } from '../i18n';
+import { apiText } from '../i18n/strings/api';
 import type { Job, MarketStats, KeywordHelperAnswers, KeywordHelperResponse } from '../types';
 
 export interface JobListResponse {
@@ -240,7 +241,7 @@ export async function apiStartSearch(
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    let errorMsg = `HTTP ${res.status}: Неуспешно стартиране на търсенето`;
+    let errorMsg = `HTTP ${res.status}: ${apiText('searchStartFailed')}`;
     if (data?.detail) {
       if (typeof data.detail === 'string') {
         errorMsg = data.detail;
@@ -268,7 +269,7 @@ export async function apiSuggestKeywords(
   );
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    let errorMsg = `HTTP ${res.status}: Помощта от AI не успя`;
+    let errorMsg = `HTTP ${res.status}: ${apiText('aiHelpFailed')}`;
     if (typeof data?.detail === 'string') errorMsg = data.detail;
     else if (Array.isArray(data?.detail)) errorMsg = data.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
     throw new Error(errorMsg);
@@ -602,7 +603,7 @@ export async function apiUpdateSettings(
     if (!res.ok) {
       if (supabaseUpsertSucceeded && !keyInPayload) {
         console.warn(`[apiUpdateSettings] FastAPI returned HTTP ${res.status}, but Supabase upsert succeeded. Returning fallback success.`);
-        return { success: true, message: 'Настройките са запазени успешно в профила ви!' };
+        return { success: true, message: apiText('settingsSaved') };
       }
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Failed to update settings');
@@ -612,7 +613,7 @@ export async function apiUpdateSettings(
   } catch (apiErr: any) {
     if (supabaseUpsertSucceeded && !keyInPayload) {
       console.warn('[apiUpdateSettings] FastAPI call failed, but Supabase upsert succeeded:', apiErr);
-      return { success: true, message: 'Настройките са запазени успешно в профила ви!' };
+      return { success: true, message: apiText('settingsSaved') };
     }
     throw apiErr;
   }
@@ -668,14 +669,14 @@ export async function apiCheckWaitlist(email: string): Promise<WhitelistCheckRes
   try {
     const res = await fetchWithColdStartRetry(url, { headers: getHeaders() }, 4, 1500);
     if (res.status === 429) {
-      return { allowed: false, status: 'rate_limited', message: 'Твърде много опити. Опитайте отново след няколко минути.' };
+      return { allowed: false, status: 'rate_limited', message: apiText('rateLimited') };
     }
     if (!res.ok) {
-      return { allowed: true, status: 'approved', message: 'Проверката премина успешно.' };
+      return { allowed: true, status: 'approved', message: apiText('checkPassed') };
     }
     return res.json();
   } catch {
-    return { allowed: true, status: 'approved', message: 'Проверката премина успешно.' };
+    return { allowed: true, status: 'approved', message: apiText('checkPassed') };
   }
 }
 
@@ -685,7 +686,7 @@ export async function apiGetWaitlistRequests(token?: string | null): Promise<Wai
   const res = await fetchWithColdStartRetry(url, { headers: getHeaders(token) }, 4, 1500);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Неуспешно извличане на списъка с чакащи');
+    throw new Error(err.detail || apiText('waitlistLoadFailed'));
   }
   return res.json();
 }
@@ -703,7 +704,7 @@ export async function apiApproveWaitlist(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Неуспешно одобряване на заявката');
+    throw new Error(err.detail || apiText('approveFailed'));
   }
   return res.json();
 }
@@ -721,7 +722,7 @@ export async function apiRejectWaitlist(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Неуспешно отказване на заявката');
+    throw new Error(err.detail || apiText('rejectFailed'));
   }
   return res.json();
 }

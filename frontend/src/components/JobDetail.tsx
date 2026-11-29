@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Minus } from 'lucide-react';
 import type { Job, ApplicationStatus } from '../types';
 import { apiGenerateCoverLetter } from '../lib/api';
+import { localeOf, useLang, useT, type Lang } from '../i18n';
+import { jobsStrings } from '../i18n/strings/jobs';
+
+type T = ReturnType<typeof useT<typeof jobsStrings.en>>;
 
 const SOURCE_LABELS: Record<string, string> = {
   dev_bg: 'dev.bg',
@@ -14,32 +18,32 @@ const SOURCE_LABELS: Record<string, string> = {
   weworkremotely: 'We Work Remotely',
 };
 
-const STAGE_LABELS: Record<ApplicationStatus, string> = {
-  new: 'Нова',
-  saved: 'Запазена',
-  applied: 'Кандидатствал',
-  interview: 'Интервю',
-  offer: 'Оферта',
-  rejected: 'Отказаха ми',
-  archived: 'Архивирана',
-};
+const STAGE_KEYS = {
+  new: 'stageNew',
+  saved: 'stageSaved',
+  applied: 'stageApplied',
+  interview: 'stageInterview',
+  offer: 'stageOffer',
+  rejected: 'stageRejected',
+  archived: 'stageArchived',
+} as const satisfies Record<ApplicationStatus, keyof typeof jobsStrings.en>;
 
 const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? source;
 
-const relativeTime = (job: Job) => {
-  const t = Date.parse(job.posted_date || '') || Date.parse(job.scraped_at || '');
-  if (!t) return job.posted_date || '';
-  const minutes = Math.max(0, Math.round((Date.now() - t) / 60000));
-  if (minutes < 60) return minutes <= 1 ? 'току-що' : `преди ${minutes} мин`;
+const relativeTime = (job: Job, t: T, lang: Lang) => {
+  const ms = Date.parse(job.posted_date || '') || Date.parse(job.scraped_at || '');
+  if (!ms) return job.posted_date || '';
+  const minutes = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (minutes < 60) return minutes <= 1 ? t('justNow') : t('minAgo', { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `преди ${hours} ч`;
+  if (hours < 24) return t('hAgo', { n: hours });
   const days = Math.round(hours / 24);
-  if (days === 1) return 'вчера';
-  if (days < 30) return `преди ${days} дни`;
-  return new Date(t).toLocaleDateString('bg-BG');
+  if (days === 1) return t('yesterday');
+  if (days < 30) return t('daysAgo', { n: days });
+  return new Date(ms).toLocaleDateString(localeOf(lang));
 };
 
-const sourceAndTime = (job: Job) => [sourceLabel(job.source), relativeTime(job)].filter(Boolean).join(' · ');
+const sourceAndTime = (job: Job, t: T, lang: Lang) => [sourceLabel(job.source), relativeTime(job, t, lang)].filter(Boolean).join(' · ');
 
 const scoreTone = (score: number | null | undefined) =>
   score == null ? 'text-muted' : score >= 80 ? 'text-accent' : score >= 60 ? 'text-ink' : 'text-muted';
@@ -48,16 +52,19 @@ const barTone = (score: number) => (score >= 80 ? 'bg-accent' : score >= 60 ? 'b
 
 const companyLine = (job: Job) => [job.company, job.location].filter(Boolean).join(' · ');
 
-export const SourceOptions: React.FC<{ sources: string[] }> = ({ sources }) => (
+export const SourceOptions: React.FC<{ sources: string[] }> = ({ sources }) => {
+  const t = useT(jobsStrings);
+  return (
   <>
-    <option value="all">Източник: всички</option>
+    <option value="all">{t('sourceAll')}</option>
     {sources.map((s) => (
       <option key={s} value={s}>
-        Източник: {sourceLabel(s)}
+        {t('sourceOne', { name: sourceLabel(s) })}
       </option>
     ))}
   </>
-);
+  );
+};
 
 interface JobRowProps {
   job: Job;
@@ -66,6 +73,8 @@ interface JobRowProps {
 }
 
 export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
+  const t = useT(jobsStrings);
+  const { lang } = useLang();
   const score = job.match_score ?? null;
   return (
     <button
@@ -95,7 +104,7 @@ export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
       </span>
       <span className="flex max-w-[40%] flex-none flex-col items-end gap-0.5 text-right">
         {job.salary && <span className="truncate font-mono text-[13px] font-medium">{job.salary}</span>}
-        <span className="text-[13px] text-muted">{sourceAndTime(job)}</span>
+        <span className="text-[13px] text-muted">{sourceAndTime(job, t, lang)}</span>
       </span>
     </button>
   );
@@ -116,6 +125,8 @@ const secondaryBtn =
   'min-h-[44px] rounded border border-line px-4 font-semibold hover:bg-subtle disabled:opacity-60';
 
 export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, onBack, onCoverLetter, onDelete, backRef }) => {
+  const t = useT(jobsStrings);
+  const { lang } = useLang();
   const [coverLetter, setCoverLetter] = useState<string | null>(job.cover_letter || null);
   const [letterOpen, setLetterOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -141,7 +152,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       setCoverLetter(res.cover_letter);
       onCoverLetter?.(res.cover_letter);
     } catch (err: unknown) {
-      setLetterError(err instanceof Error ? err.message : 'Неуспешно генериране на писмото.');
+      setLetterError(err instanceof Error ? err.message : t('letterFailed'));
     } finally {
       setGenerating(false);
     }
@@ -154,7 +165,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setLetterError('Неуспешно копиране.');
+      setLetterError(t('copyFailed'));
     }
   };
 
@@ -167,12 +178,12 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
         className="-ml-2 flex min-h-[44px] items-center gap-2 self-start rounded px-2 font-semibold text-muted hover:bg-subtle lg:hidden"
       >
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-        Назад
+        {t('back')}
       </button>
 
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
-          <div className={sectionTitle}>{sourceAndTime(job)}</div>
+          <div className={sectionTitle}>{sourceAndTime(job, t, lang)}</div>
           <h1 className="text-[32px] font-extrabold leading-tight tracking-tight [text-wrap:balance]">{job.title}</h1>
           <div className="text-[17px] text-muted">{companyLine(job)}</div>
           {job.salary && <div className="font-mono text-[15px] font-medium">{job.salary}</div>}
@@ -181,7 +192,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           <div className={`font-mono text-[60px] font-semibold leading-[0.9] tracking-tighter ${scoreTone(score)}`}>
             {score ?? '—'}
           </div>
-          <div className="text-[13px] text-muted">съвпадение с профила ти</div>
+          <div className="text-[13px] text-muted">{t('matchWithProfile')}</div>
         </div>
       </div>
 
@@ -192,30 +203,30 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           rel="noopener noreferrer"
           className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent hover:opacity-90"
         >
-          Отвори обявата
+          {t('openJob')}
           <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
         </a>
         {stage === 'new' && (
           <button type="button" onClick={() => onStatus('saved')} className={secondaryBtn}>
-            Запази
+            {t('save')}
           </button>
         )}
         {(stage === 'new' || stage === 'saved') && (
           <button type="button" onClick={() => onStatus('applied')} className={secondaryBtn}>
-            Кандидатствах
+            {t('iApplied')}
           </button>
         )}
         <button type="button" onClick={handleLetter} aria-expanded={letterOpen} className={secondaryBtn}>
-          Мотивационно писмо
+          {t('coverLetter')}
         </button>
         {stage !== 'new' && (
           <span className="px-2 text-sm text-muted">
-            Етап: <span className="font-semibold text-ink">{STAGE_LABELS[stage]}</span>
+            {t('stage')} <span className="font-semibold text-ink">{t(STAGE_KEYS[stage])}</span>
           </span>
         )}
         {(stage === 'archived' || stage === 'rejected') && (
           <button type="button" onClick={() => onStatus('new')} className={secondaryBtn}>
-            Върни в „Обяви“
+            {t('backToJobs')}
           </button>
         )}
         {(stage === 'new' || stage === 'saved') && (
@@ -224,15 +235,15 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
             onClick={() => onStatus('archived')}
             className="ml-auto min-h-[44px] rounded px-3 font-semibold text-muted hover:bg-subtle"
           >
-            Не ме интересува
+            {t('notInterested')}
           </button>
         )}
       </div>
 
       {letterOpen && (
-        <section aria-label="Мотивационно писмо" className="flex flex-col gap-3 rounded-lg border border-line p-4">
+        <section aria-label={t('coverLetter')} className="flex flex-col gap-3 rounded-lg border border-line p-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className={sectionTitle}>Мотивационно писмо</h2>
+            <h2 className={sectionTitle}>{t('coverLetter')}</h2>
             <div className="flex gap-1">
               {coverLetter && (
                 <button
@@ -240,7 +251,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
                   onClick={handleCopy}
                   className="min-h-[44px] rounded px-3 text-sm font-semibold hover:bg-subtle"
                 >
-                  {copied ? 'Копирано' : 'Копирай'}
+                  {copied ? t('copied') : t('copy')}
                 </button>
               )}
               <button
@@ -248,11 +259,11 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
                 onClick={() => setLetterOpen(false)}
                 className="min-h-[44px] rounded px-3 text-sm font-semibold text-muted hover:bg-subtle"
               >
-                Скрий
+                {t('hide')}
               </button>
             </div>
           </div>
-          {generating && <p className="text-sm text-muted">Пиша писмото…</p>}
+          {generating && <p className="text-sm text-muted">{t('writingLetter')}</p>}
           {letterError && (
             <p className="text-sm">
               {letterError}{' '}
@@ -264,7 +275,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
                 }}
                 className="min-h-[44px] font-semibold underline underline-offset-[3px]"
               >
-                Опитай пак
+                {t('tryAgain')}
               </button>
             </p>
           )}
@@ -274,7 +285,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
 
       {job.ai_summary && (
         <div className="flex flex-col gap-2.5 border-t border-line pt-7">
-          <h2 className={sectionTitle}>Накратко</h2>
+          <h2 className={sectionTitle}>{t('summary')}</h2>
           <p className="max-w-[62ch] text-[17px] leading-relaxed [text-wrap:pretty]">{job.ai_summary}</p>
         </div>
       )}
@@ -283,7 +294,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-6">
           {matched.length > 0 && (
             <div className="flex flex-col gap-2.5">
-              <h2 className={sectionTitle}>Покриваш</h2>
+              <h2 className={sectionTitle}>{t('youCover')}</h2>
               <ul className="flex flex-col gap-1.5">
                 {matched.map((s) => (
                   <li key={s} className="flex items-center gap-2.5 font-medium">
@@ -296,7 +307,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           )}
           {missing.length > 0 && (
             <div className="flex flex-col gap-2.5">
-              <h2 className={sectionTitle}>Липсват ти</h2>
+              <h2 className={sectionTitle}>{t('youLack')}</h2>
               <ul className="flex flex-col gap-1.5">
                 {missing.map((s) => (
                   <li key={s} className="flex items-center gap-2.5 text-muted">
@@ -318,7 +329,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
             aria-expanded={showDescription}
             className="min-h-[44px] self-start font-semibold underline underline-offset-[3px]"
           >
-            {showDescription ? 'Скрий описанието' : 'Покажи пълното описание'}
+            {showDescription ? t('hideDescription') : t('showDescription')}
           </button>
           {showDescription && <Paragraphs text={job.description} className="max-w-[70ch] leading-relaxed" />}
         </div>
@@ -329,11 +340,11 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           <button
             type="button"
             onClick={() => {
-              if (window.confirm('Да изтрия ли обявата от списъка ти? Това не може да се върне.')) onDelete();
+              if (window.confirm(t('confirmDelete'))) onDelete();
             }}
             className="min-h-[44px] rounded px-2 -ml-2 text-sm font-semibold text-muted hover:bg-subtle hover:text-ink"
           >
-            Изтрий обявата
+            {t('deleteJob')}
           </button>
         </div>
       )}

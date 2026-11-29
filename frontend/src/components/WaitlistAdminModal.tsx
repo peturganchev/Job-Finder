@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, Check, Trash2, Clock, RefreshCw, AlertCircle, Copy, CheckCircle2, UserCheck, ExternalLink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useT, useLang, localeOf } from '../i18n';
+import { waitlistAdminStrings } from '../i18n/strings/waitlistAdmin';
 import { apiGetWaitlistRequests, apiApproveWaitlist, apiRejectWaitlist, type WaitlistRequestItem } from '../lib/api';
 
 interface WaitlistAdminModalProps {
@@ -12,6 +14,8 @@ type TabType = 'pending' | 'approved' | 'rejected';
 
 export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, onClose }) => {
   const { session } = useAuth();
+  const t = useT(waitlistAdminStrings);
+  const { lang } = useLang();
   const [requests, setRequests] = useState<WaitlistRequestItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -27,12 +31,12 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       const data = await apiGetWaitlistRequests(session?.access_token);
       setRequests(data);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Грешка при зареждане на заявките.';
+      const msg = err instanceof Error ? err.message : t('loadError');
       setErrorMsg(msg);
     } finally {
       setLoading(false);
     }
-  }, [session]);
+  }, [session, t]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -46,13 +50,13 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       })
       .catch((err: unknown) => {
         if (active) {
-          setErrorMsg(err instanceof Error ? err.message : 'Грешка при зареждане на заявките.');
+          setErrorMsg(err instanceof Error ? err.message : t('loadError'));
         }
       });
     return () => {
       active = false;
     };
-  }, [isOpen, session?.access_token]);
+  }, [isOpen, session?.access_token, t]);
 
   const handleApprove = async (req: WaitlistRequestItem) => {
     setActionLoadingId(req.id);
@@ -68,7 +72,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       );
       setSuccessMsg(res.message);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Грешка при одобряване.');
+      setErrorMsg(err instanceof Error ? err.message : t('approveError'));
     } finally {
       setActionLoadingId(null);
     }
@@ -84,7 +88,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       );
       setSuccessMsg(res.message);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Грешка при отказване.');
+      setErrorMsg(err instanceof Error ? err.message : t('rejectError'));
     } finally {
       setActionLoadingId(null);
     }
@@ -127,9 +131,9 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
     'min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
   const tabs: { key: TabType; label: string; count: number }[] = [
-    { key: 'pending', label: 'Чакащи', count: pendingList.length },
-    { key: 'approved', label: 'Одобрени', count: approvedList.length },
-    { key: 'rejected', label: 'Отказани', count: rejectedList.length },
+    { key: 'pending', label: t('tabPending'), count: pendingList.length },
+    { key: 'approved', label: t('tabApproved'), count: approvedList.length },
+    { key: 'rejected', label: t('tabRejected'), count: rejectedList.length },
   ];
 
   return (
@@ -142,11 +146,11 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
       >
         <div className="flex items-start justify-between gap-3 p-6 border-b border-line">
           <div>
-            <h2 id="waitlist-admin-title" className="text-2xl font-extrabold tracking-tight text-ink">Управление на Waitlist</h2>
+            <h2 id="waitlist-admin-title" className="text-2xl font-extrabold tracking-tight text-ink">{t('title')}</h2>
             <p className="text-sm text-muted mt-1">
-              Преглед и одобряване на заявки за ранен достъп
+              {t('subtitle')}
               {pendingList.length > 0 && (
-                <> · <span className="font-mono text-ink">{pendingList.length}</span> чакащи</>
+                <> · <span className="font-mono text-ink">{pendingList.length}</span> {t('pendingSuffix')}</>
               )}
             </p>
           </div>
@@ -156,8 +160,8 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
               type="button"
               onClick={fetchRequests}
               disabled={loading}
-              aria-label="Презареди"
-              title="Презареди"
+              aria-label={t('reload')}
+              title={t('reload')}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -165,7 +169,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
             <button
               type="button"
               onClick={onClose}
-              aria-label="Затвори"
+              aria-label={t('close')}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <X className="w-5 h-5" />
@@ -174,18 +178,18 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
         </div>
 
         <div className="flex border-b border-line px-6" role="tablist">
-          {tabs.map((t) => (
+          {tabs.map((tb) => (
             <button
-              key={t.key}
+              key={tb.key}
               type="button"
               role="tab"
-              aria-selected={activeTab === t.key}
-              onClick={() => { setActiveTab(t.key); setErrorMsg(null); setSuccessMsg(null); }}
+              aria-selected={activeTab === tb.key}
+              onClick={() => { setActiveTab(tb.key); setErrorMsg(null); setSuccessMsg(null); }}
               className={`min-h-[44px] pr-6 text-sm font-semibold border-b-2 -mb-px ${
-                activeTab === t.key ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
+                activeTab === tb.key ? 'text-ink border-ink' : 'text-muted border-transparent hover:text-ink'
               }`}
             >
-              {t.label} (<span className="font-mono">{t.count}</span>)
+              {tb.label} (<span className="font-mono">{tb.count}</span>)
             </button>
           ))}
         </div>
@@ -207,7 +211,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
               <button
                 type="button"
                 onClick={() => setSuccessMsg(null)}
-                aria-label="Затвори съобщението"
+                aria-label={t('closeMessage')}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-muted hover:text-ink"
               >
                 <X className="w-4 h-4" />
@@ -218,10 +222,10 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
           {currentList.length === 0 && !loading ? (
             <div className="text-center py-12 text-muted text-base">
               {activeTab === 'pending'
-                ? 'Няма чакащи заявки. Всички кандидати са обслужени.'
+                ? t('emptyPending')
                 : activeTab === 'approved'
-                ? 'Все още няма одобрени кандидати.'
-                : 'Няма отказани заявки.'}
+                ? t('emptyApproved')
+                : t('emptyRejected')}
             </div>
           ) : (
             <div className="divide-y divide-line">
@@ -232,16 +236,16 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                       <span className="font-semibold text-ink text-base">{req.full_name}</span>
                       <span className="text-sm text-muted">({req.email})</span>
                       <span className="text-[13px] font-semibold uppercase tracking-wider text-muted">
-                        {req.status === 'approved' ? 'Одобрен' : req.status === 'rejected' ? 'Отказан' : 'Чакащ'}
+                        {req.status === 'approved' ? t('statusApproved') : req.status === 'rejected' ? t('statusRejected') : t('statusPending')}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3 text-sm text-muted flex-wrap">
                       {req.target_job_title && (
-                        <span>Роля: <strong className="text-ink">{req.target_job_title}</strong></span>
+                        <span>{t('role')} <strong className="text-ink">{req.target_job_title}</strong></span>
                       )}
                       {req.years_of_experience && (
-                        <span>Опит: <strong className="text-ink font-mono">{req.years_of_experience} г.</strong></span>
+                        <span>{t('experience')} <strong className="text-ink font-mono">{req.years_of_experience} {t('yearsShort')}</strong></span>
                       )}
                       {req.linkedin_url && (
                         <a
@@ -258,7 +262,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                     {req.created_at && (
                       <div className="flex items-center gap-1 text-sm text-muted">
                         <Clock className="w-3 h-3" />
-                        <span>Подадена: <span className="font-mono">{new Date(req.created_at).toLocaleString('bg-BG')}</span></span>
+                        <span>{t('submitted')} <span className="font-mono">{new Date(req.created_at).toLocaleString(localeOf(lang))}</span></span>
                       </div>
                     )}
                   </div>
@@ -273,7 +277,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                           className="min-h-[44px] px-3.5 rounded bg-accent text-on-accent text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>{actionLoadingId === req.id ? 'Одобряване...' : 'Одобри'}</span>
+                          <span>{actionLoadingId === req.id ? t('approving') : t('approve')}</span>
                         </button>
                         <button
                           type="button"
@@ -282,7 +286,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                           className={secondaryBtn}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span>{actionLoadingId === req.id ? '...' : 'Откажи'}</span>
+                          <span>{actionLoadingId === req.id ? '...' : t('reject')}</span>
                         </button>
                       </>
                     )}
@@ -292,17 +296,17 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                         type="button"
                         onClick={() => handleCopyInvite(req)}
                         className={secondaryBtn}
-                        title="Копирай директен линк за регистрация"
+                        title={t('copyTitle')}
                       >
                         {copiedId === req.id ? (
                           <>
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Копиран</span>
+                            <span>{t('copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Копирай покана</span>
+                            <span>{t('copyInvite')}</span>
                           </>
                         )}
                       </button>
@@ -316,7 +320,7 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                         className={secondaryBtn}
                       >
                         <UserCheck className="w-3.5 h-3.5" />
-                        <span>Одобри все пак</span>
+                        <span>{t('approveAnyway')}</span>
                       </button>
                     )}
                   </div>
