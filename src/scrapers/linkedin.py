@@ -15,6 +15,13 @@ from src.scrapers.base_scraper import BaseScraper
 from src.database.models import Job, JobSource, ApplicationStatus
 
 
+_MONEY = re.compile(r"(?:[$€£]|\b(?:USD|EUR|GBP|BGN|лв)\b)\s*\d|\d[\d,.\s]*\s*(?:[$€£]|\b(?:USD|EUR|GBP|BGN|лв|K)\b)", re.I)
+
+
+def _looks_like_salary(text: str) -> bool:
+    return len(text) <= 80 and bool(_MONEY.search(text))
+
+
 class LinkedInScraper(BaseScraper):
     def __init__(self, page=None):
         super().__init__(page, name="linkedin")
@@ -146,6 +153,8 @@ class LinkedInScraper(BaseScraper):
                 ".topcard__content-left [class*='salary']"
             )
             salary = sal_elem.get_text(strip=True) if sal_elem else None
+            if salary and not _looks_like_salary(salary):
+                salary = None  # e.g. "Full-time · Mid-Senior level" from the job-insight row
 
             return {
                 "description": description,
