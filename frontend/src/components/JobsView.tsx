@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { Job, ApplicationStatus } from '../types';
-import { apiStartSearch, apiGetSearchStatus, apiUpdateSettings, apiGetSettings } from '../lib/api';
+import { apiStartSearch, apiGetSearchStatus, apiUpdateSettings } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { AiKeywordHelper } from './AiKeywordHelper';
@@ -181,8 +181,16 @@ export const JobsView: React.FC<JobsViewProps> = ({
     try {
       const payload: { search_keywords: string[]; blacklist_title?: string[] } = { search_keywords: merged };
       if (excludeTitles.length > 0) {
-        const current = await apiGetSettings(authToken);
-        payload.blacklist_title = merge(current.blacklist_title || [], excludeTitles);
+        // Read the stored list directly and fail loudly: a fallback default here would overwrite it.
+        if (!user) throw new Error('not signed in');
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('blacklist_titles')
+          .eq('user_id', user.id)
+          .limit(1);
+        if (error) throw error;
+        const current = Array.isArray(data?.[0]?.blacklist_titles) ? (data[0].blacklist_titles as string[]) : [];
+        payload.blacklist_title = merge(current, excludeTitles);
       }
       await apiUpdateSettings(payload, authToken);
       showSuccess('Добавих избраните предложения.');

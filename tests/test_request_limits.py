@@ -80,11 +80,21 @@ def test_search_uses_saved_max_jobs_when_request_omits_it(monkeypatch):
             FakeRepo.limit = limit
             return []
 
-    monkeypatch.setattr(search, "_load_user_settings", lambda *a: {"max_jobs_per_source": 40, "sources": ["jobs_bg"]})
+    monkeypatch.setattr(search, "_load_user_settings", lambda *a: {"max_jobs_per_source": 40, "sources": ["jobs_bg"], "keywords": ["Python"]})
     monkeypatch.setattr(search, "get_repository", lambda **kw: FakeRepo())
     assert search.SearchRequest().max_jobs is None
     search.execute_search_job("t-max", search.SearchRequest(), TEST_USER["id"], None)
     assert FakeRepo.limit == 80  # max_jobs * 2
+
+
+def test_search_without_keywords_fails_instead_of_using_defaults(monkeypatch):
+    called = []
+    monkeypatch.setattr(search, "_load_user_settings", lambda *a: {"sources": ["jobs_bg"]})
+    monkeypatch.setattr(search, "get_repository", lambda **kw: called.append(1) or object())
+    updates = []
+    monkeypatch.setattr(search, "_update_task", lambda task_id, **kw: updates.append(kw))
+    search.execute_search_job("t-nokw", search.SearchRequest(), TEST_USER["id"], None)
+    assert any(u.get("status_str") == "failed" for u in updates)
 
 
 def test_oversized_body_rejected_by_content_length():

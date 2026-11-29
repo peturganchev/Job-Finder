@@ -172,6 +172,11 @@ def _run_search_job(
     user_blacklist_titles = db_settings.get("blacklist_titles") or []
     user_blacklist_companies = db_settings.get("blacklist_companies") or []
 
+    keywords = cap_keywords(request.keywords or user_keywords)
+    if not keywords:
+        _update_task(task_id, status_str="failed", error="Добави поне една ключова дума, за да сканираш.", user_id=user_id, access_token=access_token)
+        return
+
     if request.clear_all:
         cnt = repo.delete_all_jobs(only_new=False)
         _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} съществуващи позиции от списъка.", user_id=user_id, access_token=access_token)
@@ -179,7 +184,6 @@ def _run_search_job(
         cnt = repo.delete_all_jobs(only_new=True)
         _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} позиции със статус 'нови'.", user_id=user_id, access_token=access_token)
 
-    keywords = cap_keywords(request.keywords or user_keywords or ["AI Engineer", "LLM", "Python"])
     max_jobs = max(1, min(int(request.max_jobs or user_max_jobs or 15), 100))
 
     if request.sources and "all" not in request.sources:

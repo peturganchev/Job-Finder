@@ -49,6 +49,7 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const reqId = useRef(0);
 
   // Prefill from the saved profile each time the modal opens; remember the trigger to restore focus.
   useEffect(() => {
@@ -56,6 +57,7 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
     trigger.current = document.activeElement as HTMLElement | null;
     setRole(profile?.current_title ?? '');
     setLikes((profile?.current_skills ?? []).join(', ').slice(0, 500));
+    reqId.current += 1;
     setResult(null);
     setError(null);
     setLoading(false);
@@ -105,15 +107,18 @@ export const AiKeywordHelper: React.FC<AiKeywordHelperProps> = ({
     if (likes.trim()) answers.likes = likes.trim();
     if (avoid.trim()) answers.avoid = avoid.trim();
     if (city.trim()) answers.city = city.trim();
+    const id = ++reqId.current;
     try {
       const res = await apiSuggestKeywords(answers, authToken);
+      if (id !== reqId.current) return;
       setResult(res);
       setPickedKw(new Set(res.keywords.map((k) => k.text)));
       setPickedEx(new Set());
     } catch (err: unknown) {
+      if (id !== reqId.current) return;
       setError(err instanceof Error ? err.message : 'Помощта от AI не успя. Опитай пак.');
     } finally {
-      setLoading(false);
+      if (id === reqId.current) setLoading(false);
     }
   };
 
