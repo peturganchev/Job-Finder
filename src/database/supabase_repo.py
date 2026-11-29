@@ -3,6 +3,7 @@ Supabase Database Repository for Job Finder.
 Handles persistence, multi-user isolation, deduplication, and task queues in PostgreSQL.
 """
 import os
+import re
 import json
 from datetime import datetime
 from typing import Optional, List, Dict, Any, Union
@@ -550,7 +551,7 @@ class SupabaseRepository:
                 for kw in keywords:
                     if not kw:
                         continue
-                    clean = kw.replace(",", " ").replace('"', "").replace("'", "").replace("%", "").strip()
+                    clean = re.sub(r"[^\w +#-]|_", "", kw).strip()
                     if clean:
                         # Full-text websearch respects word boundaries (e.g. 'AI' won't match 'email' or 'training')
                         conditions.append(f"title.wfts.{clean}")

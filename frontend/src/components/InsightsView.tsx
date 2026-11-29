@@ -25,8 +25,7 @@ interface InsightsViewProps {
   onRefreshStats: (deduplicate?: boolean) => void;
 }
 
-const REPORT_STORAGE_KEY = 'jobfinder_v2_ai_market_report';
-const REPORT_TIME_KEY = 'jobfinder_v2_ai_market_report_time';
+const REPORT_STORAGE_PREFIX = 'jobfinder_v2_ai_market_report';
 
 /** The 5 active scraping portals in Job-Finder v2 */
 const SUPPORTED_PORTALS = [
@@ -44,6 +43,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   onRefreshStats,
 }) => {
   const { session } = useAuth();
+  const uid = session?.user?.id ?? 'anon';
+  const REPORT_STORAGE_KEY = `${REPORT_STORAGE_PREFIX}:${uid}`;
+  const REPORT_TIME_KEY = `${REPORT_STORAGE_PREFIX}_time:${uid}`;
 
   // Deduplication toggle (default true to eliminate cross-portal duplicates)
   const [deduplicate, setDeduplicate] = useState<boolean>(true);

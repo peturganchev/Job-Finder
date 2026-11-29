@@ -8,10 +8,22 @@ import random
 import re
 import httpx
 from typing import List, Dict, Any, Optional
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urljoin, urlparse
 from bs4 import BeautifulSoup
 from src.scrapers.base_scraper import BaseScraper
 from src.database.models import Job, JobSource, ApplicationStatus
+
+
+def safe_job_url(href: str, base: str, host: str) -> Optional[str]:
+    """Resolves href against base; returns it only if https/http on `host` or a subdomain."""
+    try:
+        parsed = urlparse(urljoin(base, (href or "").strip()))
+        h = (parsed.hostname or "").lower()
+    except ValueError:
+        return None
+    if parsed.scheme not in ("http", "https") or not (h == host or h.endswith("." + host)):
+        return None
+    return parsed._replace(scheme="https").geturl()
 
 
 class DevBgScraper(BaseScraper):
@@ -68,11 +80,8 @@ class DevBgScraper(BaseScraper):
                     if not link_elem or not link_elem.get("href"):
                         continue
 
-                    url = link_elem.get("href")
-                    if not url.startswith("http"):
-                        url = f"https://dev.bg{url}"
-
-                    if url in seen_urls:
+                    url = safe_job_url(link_elem.get("href"), "https://dev.bg/", "dev.bg")
+                    if not url or url in seen_urls:
                         continue
 
                     heading = card.find(["h2", "h3", "h4", "h5", "h6"])

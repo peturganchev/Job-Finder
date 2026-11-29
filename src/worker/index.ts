@@ -49,10 +49,10 @@ export default {
           headers: response.headers,
         });
       } catch (err: any) {
+        console.error("Backend fetch failed:", err);
         return new Response(
           JSON.stringify({
             error: "Failed to connect to backend",
-            details: err.message || String(err)
           }),
           {
             status: 502,
@@ -63,7 +63,14 @@ export default {
     }
 
     // 2. Всичко останало се сервира като React SPA от статичните активи на Worker-а
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const secured = new Response(assetResponse.body, assetResponse);
+    secured.headers.set("X-Content-Type-Options", "nosniff");
+    secured.headers.set("X-Frame-Options", "DENY");
+    secured.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    secured.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    secured.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    return secured;
   },
 
   async scheduled(event: any, env: Env, ctx: any): Promise<void> {

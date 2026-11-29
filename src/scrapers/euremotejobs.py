@@ -2,6 +2,7 @@ import httpx
 from typing import List
 from urllib.parse import quote
 from bs4 import BeautifulSoup
+from src.scrapers.dev_bg import safe_job_url
 from src.scrapers.base_scraper import BaseScraper
 from src.database.models import Job, JobSource, ApplicationStatus
 
@@ -44,7 +45,7 @@ class EURemoteJobsScraper(BaseScraper):
                         
                     title = title_elem.get_text(strip=True)
                     company = "Неизвестна (EU Remote)"
-                    url = link_elem["href"]
+                    url = safe_job_url(link_elem["href"], "https://euremotejobs.com/", "euremotejobs.com")
                     
                     if not url or url in seen_urls:
                         continue

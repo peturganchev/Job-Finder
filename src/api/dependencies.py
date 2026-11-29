@@ -103,7 +103,7 @@ def verify_ingest_secret(
 ) -> bool:
     """Validates shared ingest secret for passive webhook endpoints."""
     expected = os.getenv("INGEST_SECRET")
-    if not expected or not x_ingest_secret or not hmac.compare_digest(x_ingest_secret, expected):
+    if not expected or not x_ingest_secret or not hmac.compare_digest(x_ingest_secret.encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing ingest secret.",
