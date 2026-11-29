@@ -98,7 +98,7 @@ class MarketInsightsGenerator:
             try:
                 if is_agent_model(m):
                     resp = self.analyzer.client.interactions.create(
-                        model=m,
+                        agent=m,
                         input=prompt
                     )
                     raw_report_text = _extract_interaction_text(resp).strip()

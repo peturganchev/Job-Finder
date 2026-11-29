@@ -173,7 +173,7 @@ class GeminiJobAnalyzer:
         try:
             if self.is_agent_model():
                 resp = self.client.interactions.create(
-                    model=self.model_name,
+                    agent=self.model_name,
                     input="Reply with: OK"
                 )
                 text = _extract_interaction_text(resp).strip()
@@ -268,7 +268,7 @@ class GeminiJobAnalyzer:
         if self.is_agent_model():
             try:
                 response = self.client.interactions.create(
-                    model=self.model_name,
+                    agent=self.model_name,
                     input=prompt,
                     response_mime_type="application/json",
                     response_format={
@@ -398,7 +398,7 @@ class GeminiJobAnalyzer:
         if self.is_agent_model():
             try:
                 response = self.client.interactions.create(
-                    model=self.model_name,
+                    agent=self.model_name,
                     input=prompt,
                     response_mime_type="application/json",
                     response_format={"type": "text", "mime_type": "application/json"},
@@ -486,7 +486,7 @@ class GeminiJobAnalyzer:
         try:
             if self.is_agent_model():
                 response = self.client.interactions.create(
-                    model=self.model_name,
+                    agent=self.model_name,
                     input=prompt,
                 )
                 return _extract_interaction_text(response).strip()

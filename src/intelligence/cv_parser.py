@@ -44,7 +44,7 @@ class CVAIExtractor:
                 raw_text_out = None
                 if is_agent_model(m):
                     response = self.client.interactions.create(
-                        model=m,
+                        agent=m,
                         input=prompt,
                         response_mime_type="application/json",
                         response_format={
