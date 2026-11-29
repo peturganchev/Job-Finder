@@ -143,10 +143,13 @@ class GeminiJobAnalyzer:
         model_name: Optional[str] = None,
         profile_data: Optional[Dict[str, Any]] = None,
         use_local_fallback: bool = True,
+        roadmap_progress: Optional[Dict[str, Any]] = None,
     ):
         if use_local_fallback:
             from src.settings_manager import SettingsManager
             sm = SettingsManager()
+            if roadmap_progress is None:
+                roadmap_progress = sm.load().roadmap_progress
             raw_model = (model_name or sm.load().ai.gemini_model or "gemini-3.8-flash").strip()
             self.profile = profile_data or load_profile()
             self.api_key = api_key or sm.get_api_key()
@@ -154,6 +157,7 @@ class GeminiJobAnalyzer:
             raw_model = (model_name or "gemini-3.5-flash").strip()
             self.profile = profile_data or {}
             self.api_key = api_key
+        self.roadmap_progress = roadmap_progress or {}
         if raw_model.lower() == "antigravity":
             self.model_name = "antigravity-preview-latest"
         elif raw_model.startswith("models/"):
@@ -203,10 +207,17 @@ class GeminiJobAnalyzer:
                 return False, "Моделът е претоварен (503). Ключът вероятно е валиден, опитай пак след малко."
             return False, f"Грешка: {msg[:200]}"
 
+    def _reconcile(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        from src.intelligence.skills import canonical_skills, reconcile
+        result["matched_skills"], result["missing_skills"] = reconcile(
+            result.get("matched_skills") or [],
+            result.get("missing_skills") or [],
+            canonical_skills(self.profile, self.roadmap_progress),
+        )
+        return result
+
     def _get_learned_skills(self) -> str:
-        from src.settings_manager import SettingsManager
-        sm = SettingsManager()
-        progress = sm.load().roadmap_progress
+        progress = self.roadmap_progress
         
         roadmap_map = {
             "sk_p1": "Prompt Eng & Context Strategy",
@@ -332,7 +343,7 @@ class GeminiJobAnalyzer:
                 score = 50
             score = max(0, min(100, score))
             cover_letter_text = data.get("cover_letter_intro") or data.get("cover_letter") or ""
-            return {
+            return self._reconcile({
                 "match_score": score,
                 "ai_summary": data.get("ai_summary") or "",
                 "matched_skills": data.get("matched_skills") or [],
@@ -340,7 +351,7 @@ class GeminiJobAnalyzer:
                 "cover_letter": cover_letter_text,
                 "cover_letter_intro": cover_letter_text,
                 "recommendation": data.get("recommendation") or "save_for_learning"
-            }
+            })
         except Exception as e:
             print(f"⚠️ Грешка при парсване на JSON ({e}). Използване на евристика...")
             return self._heuristic_fallback(title, description)
@@ -456,7 +467,7 @@ class GeminiJobAnalyzer:
                             score = 50
                         score = max(0, min(100, score))
                         intro = item.get("cover_letter_intro") or item.get("cover_letter") or ""
-                        results[jid] = {
+                        results[jid] = self._reconcile({
                             "match_score": score,
                             "ai_summary": item.get("ai_summary") or "",
                             "matched_skills": item.get("matched_skills") or [],
@@ -464,7 +475,7 @@ class GeminiJobAnalyzer:
                             "cover_letter": intro,
                             "cover_letter_intro": intro,
                             "recommendation": item.get("recommendation") or "save_for_learning"
-                        }
+                        })
             except Exception as e:
                 print(f"⚠️ Грешка при парсване на пакетния JSON: {e}")
 
@@ -544,11 +555,11 @@ class GeminiJobAnalyzer:
                     missing.append(kw.upper())
 
         score = min(score, 95)
-        return {
+        return self._reconcile({
             "match_score": score,
             "ai_summary": f"Позиция '{title}'. (Базов евристичен анализ без Gemini ключ).",
             "matched_skills": matched[:6],
             "missing_skills": missing[:4],
             "cover_letter": "Добави GEMINI_API_KEY в .env за пълно AI мотивационно писмо.",
             "recommendation": "apply" if score >= 70 else "save_for_learning"
-        }
+        })

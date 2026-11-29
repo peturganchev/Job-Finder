@@ -41,6 +41,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   void loading;
   void setLoading;
   const [saving, setSaving] = useState<boolean>(false);
+  // Saving before the stored settings arrive would overwrite them with empty lists.
+  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // UI Mode & Theme
@@ -93,6 +95,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   const [blacklistTitles, setBlacklistTitles] = useState<string[]>(DEFAULT_BLACKLIST_TITLES);
   const [newTitle, setNewTitle] = useState<string>('');
 
+  const [searchKeywords, setSearchKeywords] = useState<string[]>([]);
+  const [newKeyword, setNewKeyword] = useState<string>('');
+
   const [blacklistCompanies, setBlacklistCompanies] = useState<string[]>([]);
   const [newCompany, setNewCompany] = useState<string>('');
 
@@ -135,6 +140,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         if (data.blacklist_title && data.blacklist_title.length > 0) {
           setBlacklistTitles(data.blacklist_title);
         }
+        if (data.search_keywords) setSearchKeywords(data.search_keywords);
         if (data.blacklist_companies) {
           setBlacklistCompanies(data.blacklist_companies);
         }
@@ -144,6 +150,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           setMaxJobsPerSource(data.max_jobs_per_source);
           localStorage.setItem('jf_max_jobs_per_source', String(data.max_jobs_per_source));
         }
+        setSettingsLoaded(true);
       })
       .catch((err) => {
         console.error('Failed to load settings:', err);
@@ -196,6 +203,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
     setNewTitle('');
   };
 
+  const addKeywordTags = (rawInput: string) => {
+    const pieces = rawInput
+      .split(/[\n,;]+/)
+      .map((k) => k.trim())
+      .filter((k) => k.length > 0);
+    if (pieces.length === 0) return;
+    setSearchKeywords((prev) => {
+      const next = [...prev];
+      pieces.forEach((p) => {
+        if (!next.some((x) => x.toLowerCase() === p.toLowerCase())) next.push(p);
+      });
+      return next;
+    });
+    setNewKeyword('');
+  };
+
   const addCompanyTags = (rawInput: string) => {
     const pieces = rawInput
       .split(/[\n,;]+/)
@@ -215,6 +238,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         gemini_api_key?: string | null;
         gemini_model?: string;
         blacklist_title?: string[];
+        search_keywords?: string[];
         blacklist_companies?: string[];
         location?: string;
         remote_location?: string;
@@ -225,6 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       } = {
         gemini_model: selectedModel,
         blacklist_title: blacklistTitles,
+        search_keywords: searchKeywords,
         blacklist_companies: blacklistCompanies,
         location,
         remote_location: remoteLocation,
@@ -306,7 +331,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         <button
           type="button"
           onClick={handleSaveSettings}
-          disabled={saving}
+          disabled={saving || !settingsLoaded}
           className="min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {saving ? (
@@ -583,6 +608,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           <p className="text-sm text-muted">
             {t('modelsHint')}
           </p>
+        </div>
+      </section>
+
+      <section className={card} aria-labelledby="st-keywords">
+        <div>
+          <h2 id="st-keywords" className={sectionLabel}>{t('kwTitle')}</h2>
+          <p className="text-sm text-muted mt-1">{t('kwBody')}</p>
+        </div>
+
+        <div className={tagBox}>
+          {searchKeywords.map((kw) => (
+            <span key={kw} className={tagCls}>
+              <span>{kw}</span>
+              <button
+                type="button"
+                onClick={() => setSearchKeywords(searchKeywords.filter((item) => item !== kw))}
+                className={tagRemove}
+                aria-label={t('removeItem', { name: kw })}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          ))}
+
+          <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
+            <input
+              type="text"
+              aria-label={t('kwAria')}
+              value={newKeyword}
+              onChange={(e) => setNewKeyword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addKeywordTags(newKeyword);
+                }
+              }}
+              onPaste={(e) => {
+                const text = e.clipboardData.getData('text');
+                if (text && (text.includes(',') || text.includes('\n') || text.includes(';'))) {
+                  e.preventDefault();
+                  addKeywordTags(text);
+                }
+              }}
+              placeholder={t('kwPh')}
+              className={tagInput}
+            />
+            {newKeyword.trim() && (
+              <button
+                type="button"
+                onClick={() => addKeywordTags(newKeyword)}
+                aria-label={t('add')}
+                className={addBtn}
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </section>
 

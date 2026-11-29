@@ -8,9 +8,10 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { apiParseCV } from '../lib/api';
+import { apiParseCV, apiRecomputeSkills } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { AiKeywordHelper } from './AiKeywordHelper';
 import { useT } from '../i18n';
 import { profileStrings } from '../i18n/strings/profile';
@@ -18,6 +19,8 @@ import { profileStrings } from '../i18n/strings/profile';
 export const ProfileView: React.FC = () => {
   const { user, session } = useAuth();
   const t = useT(profileStrings);
+  const { showSuccess, showError } = useToast();
+  const [recomputing, setRecomputing] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [currentTitle, setCurrentTitle] = useState('');
@@ -110,6 +113,18 @@ export const ProfileView: React.FC = () => {
     if ('key' in e && e.key !== 'Enter') return;
     e.preventDefault();
     addSkillsList(newSkill);
+  };
+
+  const handleRecompute = async () => {
+    setRecomputing(true);
+    try {
+      const { updated, total } = await apiRecomputeSkills(session?.access_token);
+      showSuccess(t('recomputeDone', { updated, total }));
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('recomputeFailed'));
+    } finally {
+      setRecomputing(false);
+    }
   };
 
   const handleRemoveSkill = (skillToRemove: string) => {
@@ -400,6 +415,18 @@ export const ProfileView: React.FC = () => {
                 </button>
               )}
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleRecompute}
+              disabled={recomputing}
+              className="min-h-[44px] px-3.5 rounded border border-muted/70 bg-surface text-sm font-semibold text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {recomputing ? t('recomputing') : t('recompute')}
+            </button>
+            <p className="text-sm text-muted flex-1 min-w-[200px]">{t('recomputeHint')}</p>
           </div>
         </div>
 

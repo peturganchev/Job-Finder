@@ -139,6 +139,7 @@ def get_analyzer(
     user_key = None
     user_model = None
     user_profile = None
+    roadmap_progress = None
 
     if user_id:
         client = get_user_settings_client(access_token)
@@ -150,6 +151,7 @@ def get_analyzer(
                     user_key = settings_row.get("gemini_api_key")
                     user_model = settings_row.get("gemini_model")
                     user_profile = settings_row.get("profile_data")
+                    roadmap_progress = settings_row.get("roadmap_progress")
             except Exception as e:
                 print(f"⚠️ Error fetching user settings for Gemini: {e}")
 
@@ -158,4 +160,5 @@ def get_analyzer(
         model_name=user_model,
         profile_data=user_profile,
         use_local_fallback=False,
+        roadmap_progress=roadmap_progress or {},
     )

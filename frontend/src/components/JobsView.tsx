@@ -86,6 +86,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [tags, setTags] = useState<string[]>(loadTags);
   const [input, setInput] = useState('');
 
+  const [clearOld, setClearOld] = useState(false);
+  const [loadingSaved, setLoadingSaved] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusLine, setStatusLine] = useState('');
@@ -182,7 +184,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
     const merged = merge(tags, keywords);
     saveTags(merged);
     try {
-      const payload: { search_keywords: string[]; blacklist_title?: string[] } = { search_keywords: merged };
+      const payload: { blacklist_title?: string[] } = {};
       if (excludeTitles.length > 0) {
         // Read the stored list directly and fail loudly: a fallback default here would overwrite it.
         if (!user) throw new Error('not signed in');
@@ -195,10 +197,38 @@ export const JobsView: React.FC<JobsViewProps> = ({
         const current = Array.isArray(data?.[0]?.blacklist_titles) ? (data[0].blacklist_titles as string[]) : [];
         payload.blacklist_title = merge(current, excludeTitles);
       }
-      await apiUpdateSettings(payload, authToken);
+      if (payload.blacklist_title) await apiUpdateSettings(payload, authToken);
       showSuccess(t('toastAdded'));
     } catch {
       showError(t('toastAddedNotSaved'));
+    }
+  };
+
+  const loadFromSettings = async () => {
+    if (loadingSaved) return;
+    setLoadingSaved(true);
+    try {
+      // Read the stored list directly and fail loudly: a fallback default must never be treated as data.
+      if (!user) throw new Error('not signed in');
+      const { data, error } = await supabase.from('user_settings').select('keywords').eq('user_id', user.id).limit(1);
+      if (error) throw error;
+      const saved = Array.isArray(data?.[0]?.keywords) ? (data[0].keywords as string[]) : [];
+      const next = [...tags];
+      saved.forEach((k) => {
+        const kw = String(k).trim();
+        if (kw && !next.some((x) => x.toLowerCase() === kw.toLowerCase())) next.push(kw);
+      });
+      const added = next.length - tags.length;
+      if (added > 0) {
+        saveTags(next);
+        showSuccess(t('loadAdded', { n: added }));
+      } else {
+        showSuccess(t('loadNothing'));
+      }
+    } catch {
+      showError(t('loadFailed'));
+    } finally {
+      setLoadingSaved(false);
     }
   };
 
@@ -226,8 +256,10 @@ export const JobsView: React.FC<JobsViewProps> = ({
       return;
     }
 
-    // Keep the account's keywords in sync (the backend and market stats read them).
-    apiUpdateSettings({ search_keywords: keywords }, authToken).catch(() => {});
+    if (clearOld) {
+      const n = jobs.filter((j) => (j.status || 'new') === 'new').length;
+      if (!window.confirm(t('clearConfirm', { n }))) return;
+    }
 
     setScanning(true);
     setProgress(0);
@@ -239,7 +271,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
           sources: activeSources && activeSources.length > 0 ? activeSources : DEFAULT_SOURCES,
           keywords,
           max_jobs: Number(maxJobsPerSource) || 25,
-          clear_new: false,
+          clear_new: clearOld,
         },
         authToken
       );
@@ -386,6 +418,14 @@ export const JobsView: React.FC<JobsViewProps> = ({
         </div>
         <button
           type="button"
+          onClick={loadFromSettings}
+          disabled={loadingSaved}
+          className="min-h-[44px] flex-none px-1 text-sm font-semibold text-ink underline underline-offset-[3px] disabled:opacity-70"
+        >
+          {t('loadFromSettings')}
+        </button>
+        <button
+          type="button"
           onClick={startScan}
           disabled={scanning}
           className="min-h-[48px] rounded-lg bg-ink px-5 font-bold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
@@ -399,6 +439,15 @@ export const JobsView: React.FC<JobsViewProps> = ({
         >
           {t('aiHelp')}
         </button>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold text-ink">
+          <input
+            type="checkbox"
+            checked={clearOld}
+            onChange={(e) => setClearOld(e.target.checked)}
+            className="h-5 w-5 accent-accent"
+          />
+          {t('clearOld')}
+        </label>
       </div>
 
       {statusLine && (

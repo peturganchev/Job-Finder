@@ -17,8 +17,12 @@ from src.api.schemas import (
     InboundEmailRequest,
     InboundEmailResponse,
     BackfillBatchRequest,
+    RecomputeSkillsResponse,
 )
-from src.api.dependencies import get_repo, get_analyzer, verify_ingest_secret, get_ui_lang
+from src.api.dependencies import (
+    get_repo, get_analyzer, verify_ingest_secret, get_ui_lang,
+    get_current_user_required, get_user_settings_client,
+)
 from src.database.models import ApplicationStatus
 from src.database.repository import get_repository
 from src.scrapers.email_digest_parser import JobsBgEmailParser, batch_categorize_jobs, classify_job_rule_based
@@ -174,6 +178,34 @@ def update_job_ai_analysis(
         message=f"AI analysis for job {job_id} updated successfully.",
         data={"job_id": job_id, "match_score": payload.match_score}
     )
+
+
+@router.post("/recompute-skills", response_model=RecomputeSkillsResponse, summary="Recompute skill coverage without AI", dependencies=[Depends(rate_limit("recompute_skills", 10, 600))])
+def recompute_skills(user=Depends(get_current_user_required), repo=Depends(get_repo)):
+    from src.intelligence.skills import canonical_skills, reconcile
+
+    profile, progress = {}, {}
+    client = get_user_settings_client(user.get("access_token"))
+    if client:
+        try:
+            res = client.table("user_settings").select("profile_data, roadmap_progress").eq("user_id", str(user["id"])).limit(1).execute()
+            if res.data:
+                profile = res.data[0].get("profile_data") or {}
+                progress = res.data[0].get("roadmap_progress") or {}
+        except Exception as e:
+            print(f"⚠️ Error fetching user settings for skills: {e}")
+    canonical = canonical_skills(profile, progress)
+    if not canonical:
+        raise HTTPException(status_code=400, detail="Add skills to your profile first.")
+
+    jobs = [j for j in repo.get_all_jobs(limit=1000) if j.matched_skills or j.missing_skills]
+    updated = 0
+    for j in jobs:
+        old_m, old_x = list(j.matched_skills or []), list(j.missing_skills or [])
+        new_m, new_x = reconcile(old_m, old_x, canonical)
+        if (new_m, new_x) != (old_m, old_x) and repo.update_skill_coverage(j.id, new_m, new_x):
+            updated += 1
+    return RecomputeSkillsResponse(updated=updated, total=len(jobs))
 
 
 @router.post("/cover-letter", response_model=CoverLetterResponse, summary="Generate tailored cover letter", dependencies=[Depends(rate_limit("cover_letter", 30, 3600))])

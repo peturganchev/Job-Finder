@@ -159,6 +159,23 @@ class SupabaseRepository:
                 return False
         return False
 
+    def update_skill_coverage(self, job_id: Union[int, str], matched_skills: List[str], missing_skills: List[str]) -> bool:
+        """Updates only matched/missing skills of a user_jobs row (no upsert, no updated_at bump)."""
+        if not self.user_id:
+            return False
+        try:
+            res = (
+                self.client.table("user_jobs")
+                .update({"matched_skills": matched_skills or [], "missing_skills": missing_skills or []})
+                .eq("user_id", str(self.user_id))
+                .eq("job_id", str(job_id))
+                .execute()
+            )
+            return len(res.data) > 0
+        except Exception as e:
+            print(f"⚠️ Error updating skill coverage in user_jobs: {e}")
+            return False
+
     def update_cover_letter(self, job_id: Union[int, str], cover_letter: str) -> bool:
         """Записва само мотивационното писмо без да презаписва AI оценката."""
         if not self.user_id:

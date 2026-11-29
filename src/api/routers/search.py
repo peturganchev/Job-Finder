@@ -380,6 +380,7 @@ def _run_search_job(
                 model_name=user_model,
                 profile_data=user_profile,
                 use_local_fallback=False,
+                roadmap_progress=db_settings.get("roadmap_progress") or {},
             )
             batch_size = 8
             for i in range(0, len(new_jobs), batch_size):

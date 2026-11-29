@@ -257,7 +257,8 @@ def cmd_search(
     analyzer = GeminiJobAnalyzer(
         api_key=user_key,
         model_name=user_model,
-        profile_data=user_data
+        profile_data=user_data,
+        roadmap_progress=user_profile.get("roadmap_progress") if user_profile else None,
     )
     discord = DiscordNotifier()
     telegram = TelegramNotifier()

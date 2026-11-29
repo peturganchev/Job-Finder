@@ -255,6 +255,21 @@ export async function apiStartSearch(
   return res.json();
 }
 
+/** Re-check saved jobs against the current skills and roadmap (no AI) */
+export async function apiRecomputeSkills(
+  token?: string | null
+): Promise<{ updated: number; total: number }> {
+  const res = await fetch(`${API_BASE_URL}/api/jobs/recompute-skills`, {
+    method: 'POST',
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(typeof err.detail === 'string' ? err.detail : `Failed to recalculate coverage (HTTP ${res.status})`);
+  }
+  return res.json();
+}
+
 /** Ask the AI helper for keyword suggestions */
 export async function apiSuggestKeywords(
   answers: KeywordHelperAnswers,

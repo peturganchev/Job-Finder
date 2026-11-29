@@ -231,6 +231,11 @@ class InboundEmailResponse(BaseModel):
     sample_jobs: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class RecomputeSkillsResponse(BaseModel):
+    updated: int
+    total: int
+
+
 class BackfillBatchRequest(BaseModel):
     jobs: List[Dict[str, Any]] = Field(..., description="List of raw job objects extracted from Jobs.bg")
 
