@@ -2,8 +2,10 @@
 Waitlist & Access Request Router for Job-Finder v2.
 Handles waitlist review, approval notifications, invite links, and registration whitelisting.
 """
+import html as html_lib
 import os
 import smtplib
+from urllib.parse import quote
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from datetime import datetime
@@ -44,6 +46,9 @@ def _send_approval_email(email: str, full_name: str, invite_url: str) -> bool:
     2. Resend REST API (if RESEND_API_KEY is configured)
     3. Custom SMTP (if configured)
     """
+    # full_name/email come from anonymous waitlist submissions: escape before embedding in HTML.
+    safe_name = html_lib.escape(full_name or "Колега")
+    safe_url = html_lib.escape(invite_url, quote=True)
     # 1. Supabase Auth Native Invite
     srv_client = get_service_role_client()
     if srv_client and hasattr(srv_client, "auth") and hasattr(srv_client.auth, "admin"):
@@ -75,19 +80,19 @@ def _send_approval_email(email: str, full_name: str, invite_url: str) -> bool:
             <html>
               <body style="font-family: Arial, sans-serif; background-color: #090d16; color: #f1f5f9; padding: 24px;">
                 <div style="max-width: 540px; margin: 0 auto; background-color: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 32px; text-align: center;">
-                  <h2 style="color: #10b981; margin-bottom: 12px;">Поздравления, {full_name or 'Колега'}!</h2>
+                  <h2 style="color: #10b981; margin-bottom: 12px;">Поздравления, {safe_name}!</h2>
                   <p style="color: #cbd5e1; font-size: 15px; line-height: 1.6;">
                     Вашата заявка за ранен достъп до <strong>Job-Finder v2</strong> беше одобрена.
                   </p>
                   <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 24px;">
                     Кликнете на бутона по-долу, за да създадете своята парола и да активирате профила си.
                   </p>
-                  <a href="{invite_url}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #14b8a6); color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px;">
+                  <a href="{safe_url}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #14b8a6); color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px;">
                     Завърши регистрацията →
                   </a>
                   <p style="color: #64748b; font-size: 11px; margin-top: 24px;">
                     Или отворете директно следния линк в браузъра:<br>
-                    <a href="{invite_url}" style="color: #38bdf8;">{invite_url}</a>
+                    <a href="{safe_url}" style="color: #38bdf8;">{safe_url}</a>
                   </p>
                 </div>
               </body>
@@ -130,19 +135,19 @@ def _send_approval_email(email: str, full_name: str, invite_url: str) -> bool:
             <html>
               <body style="font-family: Arial, sans-serif; background-color: #090d16; color: #f1f5f9; padding: 24px;">
                 <div style="max-width: 540px; margin: 0 auto; background-color: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 32px; text-align: center;">
-                  <h2 style="color: #10b981; margin-bottom: 12px;">Поздравления, {full_name or 'Колега'}!</h2>
+                  <h2 style="color: #10b981; margin-bottom: 12px;">Поздравления, {safe_name}!</h2>
                   <p style="color: #cbd5e1; font-size: 15px; line-height: 1.6;">
                     Вашата заявка за ранен достъп до <strong>Job-Finder v2</strong> беше одобрена.
                   </p>
                   <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 24px;">
                     Кликнете на бутона по-долу, за да създадете своята парола и да активирате профила си.
                   </p>
-                  <a href="{invite_url}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #14b8a6); color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px;">
+                  <a href="{safe_url}" style="display: inline-block; background: linear-gradient(135deg, #10b981, #14b8a6); color: #022c22; font-weight: bold; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-size: 14px;">
                     Завърши регистрацията →
                   </a>
                   <p style="color: #64748b; font-size: 11px; margin-top: 24px;">
                     Или отворете директно следния линк в браузъра:<br>
-                    <a href="{invite_url}" style="color: #38bdf8;">{invite_url}</a>
+                    <a href="{safe_url}" style="color: #38bdf8;">{safe_url}</a>
                   </p>
                 </div>
               </body>
@@ -235,7 +240,7 @@ def approve_request(
         raise HTTPException(status_code=404, detail="Request not found or has no email")
 
     # 2. Build invite URL (using query param to guarantee reliable routing across all browsers)
-    invite_url = f"https://job-finder.archevyn.dev/?register=true&email={target_email}"
+    invite_url = f"https://job-finder.archevyn.dev/?register=true&email={quote(target_email)}"
 
     # 3. Send email if possible
     email_sent = _send_approval_email(target_email, target_name, invite_url)
