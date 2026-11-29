@@ -85,3 +85,66 @@ def test_search_uses_saved_max_jobs_when_request_omits_it(monkeypatch):
     assert search.SearchRequest().max_jobs is None
     search.execute_search_job("t-max", search.SearchRequest(), TEST_USER["id"], None)
     assert FakeRepo.limit == 80  # max_jobs * 2
+
+
+def test_oversized_body_rejected_by_content_length():
+    from src.api.main import MAX_REQUEST_BYTES
+
+    res = client.post("/api/settings", content=b"x" * (MAX_REQUEST_BYTES + 1), headers={"content-type": "application/json", "origin": "https://job-finder.archevyn.dev"})
+    assert res.status_code == 413
+    assert res.headers.get("access-control-allow-origin")
+
+
+def test_oversized_chunked_body_not_fully_read():
+    from src.api.main import MAX_REQUEST_BYTES
+
+    sent = 0
+
+    def chunks():
+        nonlocal sent
+        for _ in range(MAX_REQUEST_BYTES // 65536 + 50):
+            sent += 65536
+            yield b"x" * 65536
+
+    res = client.post("/api/settings", content=chunks(), headers={"content-type": "application/json", "origin": "https://job-finder.archevyn.dev"})
+    assert res.status_code == 413
+    assert res.headers.get("access-control-allow-origin")
+    assert sent < MAX_REQUEST_BYTES * 2
+
+
+def test_background_search_drops_user_jwt_with_service_role(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service")
+    seen = {}
+    monkeypatch.setattr(search, "_update_task", lambda *a, **kw: search.TASK_REGISTRY.setdefault(a[0] if a else kw["task_id"], {"logs": [], "created_at": "x", "updated_at": "x"}))
+    monkeypatch.setattr(search, "execute_search_job", lambda **kw: seen.update(kw))
+    app.dependency_overrides[get_current_user_required] = lambda: {**TEST_USER, "access_token": "user-jwt"}
+    assert client.post("/api/search/start", json={}).status_code == 200
+    assert seen["access_token"] is None and seen["user_id"] == TEST_USER["id"]
+
+
+def test_settings_read_via_service_role_scoped_to_user(monkeypatch):
+    from src.api import dependencies
+
+    calls = []
+
+    class Query:
+        def __init__(self):
+            self.data = [{"user_id": TEST_USER["id"], "gemini_api_key": "AIzaSyABCDEFGHIJ1234"}]
+
+        def __getattr__(self, name):
+            def step(*args, **kwargs):
+                calls.append((name, args))
+                return self
+            return step
+
+    class Client:
+        def table(self, name):
+            calls.append(("table", (name,)))
+            return Query()
+
+    monkeypatch.setattr(dependencies, "get_service_role_client", lambda: Client())
+    monkeypatch.setattr("src.api.routers.settings.get_available_gemini_models", lambda key: [])
+    res = client.get("/api/settings")
+    assert res.status_code == 200
+    assert res.json()["gemini_api_key_masked"] == "AIzaSy...1234"
+    assert ("eq", ("user_id", TEST_USER["id"])) in calls

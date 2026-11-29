@@ -4,11 +4,15 @@ Provides REST API endpoints for the React frontend, background scrapers, and Gem
 """
 import os
 from datetime import datetime
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import JSONResponse
 
 from src.api.schemas import HealthResponse
 from src.api.routers import jobs, search, cv, market, settings, waitlist
+
+# Largest body any endpoint accepts: the 5 MB CV PDF plus multipart overhead.
+MAX_REQUEST_BYTES = 6 * 1024 * 1024
 
 app = FastAPI(
     title="Job-Finder Market Intelligence API",
@@ -30,6 +34,37 @@ frontend_origin = os.getenv("FRONTEND_ORIGIN")
 if frontend_origin:
     origins.append(frontend_origin.strip())
 
+
+class BodySizeLimitMiddleware:
+    """Rejects bodies over MAX_REQUEST_BYTES before they are buffered, chunked ones included.
+    Added before CORS (and not via FastAPI(max_body_size=...)) so the 413 carries CORS headers."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        length = dict(scope["headers"]).get(b"content-length")
+        if length and (not length.isdigit() or int(length) > MAX_REQUEST_BYTES):
+            return await JSONResponse({"detail": "Заявката е твърде голяма."}, status_code=413)(scope, receive, send)
+
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > MAX_REQUEST_BYTES:
+                    # FastAPI re-raises HTTPException from body parsing; other errors become 400.
+                    raise HTTPException(status_code=413, detail="Заявката е твърде голяма.")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
