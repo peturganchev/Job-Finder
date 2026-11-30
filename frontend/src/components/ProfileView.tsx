@@ -95,6 +95,7 @@ export const ProfileView: React.FC = () => {
       });
     } finally {
       setParsing(false);
+      e.target.value = '';
     }
   };
 

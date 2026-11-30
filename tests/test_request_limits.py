@@ -210,3 +210,33 @@ def test_waitlist_admin_requires_role_not_email(monkeypatch):
     app.dependency_overrides[get_current_user_required] = lambda: {**TEST_USER, "email": "peturganchev93@gmail.com"}
     assert client.post("/api/waitlist/approve", json={"id": "x"}).status_code == 403
     assert client.get("/api/waitlist/requests").status_code == 403
+
+
+def test_cv_parse_passes_configured_model_and_sets_timeout(monkeypatch):
+    from types import SimpleNamespace
+    from src.api.dependencies import get_analyzer
+    from src.api.routers import cv as cv_router
+    from src.intelligence import cv_parser
+
+    captured = {}
+
+    class FakeExtractor:
+        def __init__(self, api_key, model_name=None):
+            captured["api_key"] = api_key
+            captured["model_name"] = model_name
+
+        def parse_cv(self, raw_text, lang="en"):
+            return {"name": "Petur", "current_skills": ["Python"], "experience_years": 8}
+
+    monkeypatch.setattr(cv_router, "CVAIExtractor", FakeExtractor)
+    app.dependency_overrides[get_analyzer] = lambda: SimpleNamespace(
+        api_key="AIza-fake-key", model_name="gemini-2.5-flash"
+    )
+    res = client.post("/api/cv/parse", data={"text": "Petur Ganchev Python 8 years"})
+    assert res.status_code == 200
+    assert captured == {"api_key": "AIza-fake-key", "model_name": "gemini-2.5-flash"}
+
+    client_kwargs = {}
+    monkeypatch.setattr(cv_parser.genai, "Client", lambda **kw: client_kwargs.update(kw) or object())
+    cv_parser.CVAIExtractor(api_key="AIza-fake-key", model_name="gemini-2.5-flash")
+    assert client_kwargs["http_options"].timeout == cv_parser.CV_REQUEST_TIMEOUT_MS

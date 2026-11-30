@@ -14,16 +14,21 @@ class CVProfileSchema(BaseModel):
     languages: List[str] = Field(default=[], description="Говорими езици (напр. English, Bulgarian)")
 
 
-import time
 from src.intelligence.gemini_analyzer import lang_instruction, is_agent_model, _clean_json_text, _extract_interaction_text
+
+CV_REQUEST_TIMEOUT_MS = 25_000
+
 
 class CVAIExtractor:
     def __init__(self, api_key: str, model_name: Optional[str] = None):
         self.api_key = api_key
         if not api_key:
             raise ValueError("Gemini API Key is required for CV Extraction.")
-        self.model_name = model_name or "gemini-3.8-flash"
-        self.client = genai.Client(api_key=self.api_key)
+        self.model_name = (model_name or "").strip() or "gemini-2.5-flash"
+        self.client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(timeout=CV_REQUEST_TIMEOUT_MS),
+        )
         
     def parse_cv(self, raw_text: str, language: str = "en") -> dict:
         """Parses raw CV text and returns a structured dictionary matching CVProfileSchema."""
@@ -36,9 +41,9 @@ class CVAIExtractor:
 Текст от CV-то:
 {raw_text}
 """
-        candidate_models = [self.model_name, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3.5-flash"]
+        candidate_models = [self.model_name, "gemini-2.5-flash", "gemini-2.5-flash-lite"]
         seen = set()
-        models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+        models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
         for m in models_to_try:
             try:
@@ -76,6 +81,5 @@ class CVAIExtractor:
                         return data
             except Exception as e:
                 print(f"⚠️ Модел {m} върна грешка при парсване на CV: {e}")
-                time.sleep(1)
                 continue
         return {}

@@ -311,15 +311,34 @@ export async function apiParseCV(
   token?: string | null
 ): Promise<CVParseResult> {
   const url = `${API_BASE_URL}/api/cv/parse`;
-  const headers: HeadersInit = {};
+  const headers: HeadersInit = {
+    'X-UI-Language': getLang(),
+  };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error(
+        getLang() === 'bg'
+          ? 'Анализът на CV отне твърде дълго. Провери Gemini модела/ключа в Настройки и опитай пак.'
+          : 'CV analysis timed out. Check your Gemini model/key in Settings and try again.'
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to parse CV`);

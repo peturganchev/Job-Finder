@@ -6,6 +6,7 @@ import io
 import re
 from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from src.api.rate_limit import rate_limit
@@ -137,8 +138,8 @@ async def parse_cv(
 
     if api_key:
         try:
-            extractor = CVAIExtractor(api_key=api_key)
-            parsed_data = extractor.parse_cv(raw_text, lang)
+            extractor = CVAIExtractor(api_key=api_key, model_name=analyzer.model_name)
+            parsed_data = await run_in_threadpool(extractor.parse_cv, raw_text, lang)
         except Exception as e:
             print(f"⚠️ Gemini CV extraction failed, using heuristic: {e}")
 
@@ -178,7 +179,7 @@ def parse_cv_json(
 
     if api_key:
         try:
-            extractor = CVAIExtractor(api_key=api_key)
+            extractor = CVAIExtractor(api_key=api_key, model_name=analyzer.model_name)
             parsed_data = extractor.parse_cv(raw_text, lang)
         except Exception:
             pass
