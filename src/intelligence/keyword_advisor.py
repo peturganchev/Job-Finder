@@ -14,7 +14,7 @@ except ImportError:  # pragma: no cover
 
 MAX_KEYWORDS = 10
 MAX_EXCLUDES = 5
-FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
 
 
 class Suggestion(BaseModel):

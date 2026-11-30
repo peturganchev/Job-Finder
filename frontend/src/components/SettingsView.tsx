@@ -62,10 +62,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   const [apiKeyInput, setApiKeyInput] = useState<string>('');
   const [maskedKey, setMaskedKey] = useState<string>('');
   const [showKey, setShowKey] = useState<boolean>(false);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-3.5-flash');
+  const [selectedModel, setSelectedModel] = useState<string>('gemini-2.5-flash');
   const [availableModels, setAvailableModels] = useState<string[]>([
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
     'gemini-2.5-pro',
     'antigravity-preview-latest',
   ]);

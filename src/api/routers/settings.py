@@ -72,7 +72,7 @@ def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
             print(f"⚠️ Error loading Supabase user_settings: {e}")
 
     raw_api_key = db_settings.get("gemini_api_key")
-    gemini_model = db_settings.get("gemini_model") or "gemini-3.5-flash"
+    gemini_model = db_settings.get("gemini_model") or "gemini-2.5-flash"
     available_models = _cached_models(raw_api_key)
 
     blacklist_title = db_settings.get("blacklist_titles") or []
@@ -263,9 +263,9 @@ def verify_gemini_key(
                 extracted.append(name)
 
         if not extracted:
-            extracted = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-pro"]
+            extracted = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
 
-        preferred_order = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-pro", "antigravity-preview-latest"]
+        preferred_order = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
         final_list = [p for p in preferred_order if p in extracted]
         for m in sorted(extracted):
             if m not in final_list:

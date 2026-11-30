@@ -51,15 +51,140 @@ def test_learned_skills_uses_passed_dict():
     assert "нито един" in b._get_learned_skills()
 
 
-def test_analyzer_heuristic_is_reconciled():
+def test_analyzer_heuristic_is_profile_driven():
     a = GeminiJobAnalyzer(
-        profile_data={"current_skills": ["Python"]},
+        profile_data={
+            "current_skills": ["SQL", "Excel", "Python"],
+            "target_roles": ["Data Analyst"],
+        },
         use_local_fallback=False,
         roadmap_progress={},
     )
-    r = a._heuristic_fallback("AI dev", "python rag langchain")
-    assert r["matched_skills"] == ["PYTHON"]
-    assert "LLAMAINDEX" in r["missing_skills"]
+    r = a._heuristic_fallback(
+        "Data Analyst, Investment Risk & Performance",
+        "Strong SQL and Excel skills required; PowerBI is a plus.",
+        language="en",
+        reason="no_key",
+    )
+    assert r["matched_skills"] == ["SQL", "Excel"]
+    assert r["missing_skills"] == []
+    assert "LANGCHAIN" not in r["missing_skills"]
+    assert "LLAMAINDEX" not in r["missing_skills"]
+    assert "CREWAI" not in r["missing_skills"]
+    assert r["match_score"] >= 70
+    assert "without a Gemini API key" in r["ai_summary"]
+
+    r_err_bg = a._heuristic_fallback(
+        "Data Analyst",
+        "SQL",
+        language="bg",
+        reason="api_error",
+    )
+    assert "Временна грешка при Gemini анализа" in r_err_bg["ai_summary"]
+
+
+def test_agent_model_falls_back_to_standard_gemini_on_error():
+    import json
+    from types import SimpleNamespace
+
+    a = GeminiJobAnalyzer(
+        api_key="test-key",
+        model_name="antigravity",
+        profile_data={
+            "name": "Elena",
+            "current_skills": ["SQL", "Excel"],
+            "target_roles": ["Data Analyst"],
+        },
+        use_local_fallback=False,
+        roadmap_progress={},
+    )
+    assert a.model_name == "antigravity-preview-latest"
+    assert a.is_agent_model()
+
+    calls = []
+
+    class FakeInteractions:
+        def create(self, **kwargs):
+            calls.append(("interactions", kwargs.get("agent")))
+            raise RuntimeError("interactions endpoint unavailable")
+
+    class FakeModels:
+        def generate_content(self, model, contents, config=None):
+            calls.append(("generate_content", model))
+            assert "Agentic AI" not in contents
+            assert "LangChain" not in contents
+            payload = [
+                {
+                    "job_id": "j1",
+                    "match_score": 88,
+                    "ai_summary": "Strong data analyst match.",
+                    "matched_skills": ["SQL"],
+                    "missing_skills": ["PowerBI"],
+                    "recommendation": "apply",
+                    "cover_letter_intro": "Excited to apply.",
+                }
+            ]
+            return SimpleNamespace(text=json.dumps(payload))
+
+    a.client = SimpleNamespace(interactions=FakeInteractions(), models=FakeModels())
+
+    out = a.analyze_jobs_batch(
+        [
+            {
+                "job_id": "j1",
+                "title": "Data Analyst, Investment Risk & Performance",
+                "company": "Acme Capital",
+                "location": "Sofia",
+                "description": "SQL, Excel, PowerBI",
+            }
+        ],
+        language="en",
+    )
+    assert calls == [
+        ("interactions", "antigravity-preview-latest"),
+        ("generate_content", "gemini-2.5-flash"),
+    ]
+    assert out["j1"]["match_score"] == 88
+    assert out["j1"]["matched_skills"] == ["SQL"]
+    assert out["j1"]["missing_skills"] == ["PowerBI"]
+    assert out["j1"]["ai_summary"] == "Strong data analyst match."
+
+
+def test_cover_letter_prompt_has_no_hardcoded_ai_stack_for_non_ai_profile():
+    from types import SimpleNamespace
+
+    a = GeminiJobAnalyzer(
+        api_key="test-key",
+        model_name="gemini-2.5-flash",
+        profile_data={
+            "name": "Elena",
+            "current_title": "Financial Data Analyst",
+            "current_skills": ["SQL", "Excel", "Bloomberg"],
+            "target_roles": ["Data Analyst"],
+        },
+        use_local_fallback=False,
+        roadmap_progress={},
+    )
+    captured = {}
+
+    class FakeModels:
+        def generate_content(self, model, contents, config=None):
+            captured["model"] = model
+            captured["contents"] = contents
+            return SimpleNamespace(text="Dear Hiring Manager, ...")
+
+    a.client = SimpleNamespace(models=FakeModels())
+    letter = a.generate_full_cover_letter(
+        "Data Analyst, Investment Risk & Performance",
+        "Acme Capital",
+        "Looking for SQL & investment risk reporting.",
+        language="en",
+    )
+    assert letter == "Dear Hiring Manager, ..."
+    assert captured["model"] == "gemini-2.5-flash"
+    assert "LangChain" not in captured["contents"]
+    assert "CrewAI" not in captured["contents"]
+    assert "Agentic AI" not in captured["contents"]
 
 
 class FakeRepo:

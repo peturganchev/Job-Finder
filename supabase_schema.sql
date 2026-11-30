@@ -56,7 +56,7 @@ CREATE INDEX IF NOT EXISTS idx_user_jobs_score ON public.user_jobs(match_score D
 CREATE TABLE IF NOT EXISTS public.user_settings (
     user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     gemini_api_key TEXT,
-    gemini_model TEXT DEFAULT 'antigravity',
+    gemini_model TEXT DEFAULT 'gemini-2.5-flash',
     keywords JSONB DEFAULT '[]'::jsonb,
     location TEXT DEFAULT 'Bulgaria',
     remote_location TEXT DEFAULT 'Worldwide',

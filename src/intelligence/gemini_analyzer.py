@@ -54,7 +54,7 @@ def is_agent_model(model_name: Optional[str]) -> bool:
 
 def get_available_gemini_models(api_key: Optional[str] = None) -> List[str]:
     """Връща списък с реално достъпните модели за дадения Gemini API ключ."""
-    default_models = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-pro", "antigravity-preview-latest"]
+    default_models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
     if not api_key:
         return default_models
     try:
@@ -67,7 +67,7 @@ def get_available_gemini_models(api_key: Optional[str] = None) -> List[str]:
             if any(k in lower for k in ["flash", "pro", "antigravity"]) and not any(k in lower for k in ["tts", "image", "embedding", "live", "transcribe", "robotics"]):
                 extracted.append(name)
         
-        preferred_order = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-pro", "antigravity-preview-latest"]
+        preferred_order = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
         final_list = []
         for pref in preferred_order:
             if pref in extracted:
@@ -150,11 +150,11 @@ class GeminiJobAnalyzer:
             sm = SettingsManager()
             if roadmap_progress is None:
                 roadmap_progress = sm.load().roadmap_progress
-            raw_model = (model_name or sm.load().ai.gemini_model or "gemini-3.8-flash").strip()
+            raw_model = (model_name or sm.load().ai.gemini_model or "gemini-2.5-flash").strip()
             self.profile = profile_data or load_profile()
             self.api_key = api_key or sm.get_api_key()
         else:
-            raw_model = (model_name or "gemini-3.5-flash").strip()
+            raw_model = (model_name or "gemini-2.5-flash").strip()
             self.profile = profile_data or {}
             self.api_key = api_key
         self.roadmap_progress = roadmap_progress or {}
@@ -168,7 +168,8 @@ class GeminiJobAnalyzer:
 
         if self.api_key and genai:
             try:
-                self.client = genai.Client(api_key=self.api_key)
+                http_opts = types.HttpOptions(timeout=30_000) if types and hasattr(types, "HttpOptions") else None
+                self.client = genai.Client(api_key=self.api_key, http_options=http_opts) if http_opts else genai.Client(api_key=self.api_key)
             except Exception as e:
                 print(f"⚠️ Грешка при инициализация на Gemini Client: {e}")
 
@@ -243,27 +244,46 @@ class GeminiJobAnalyzer:
             return "Кандидатът все още не е завършил нито един модул от Agentic AI пътеката."
         return ", ".join(learned)
 
+    def _profile_dict(self) -> Dict[str, Any]:
+        if isinstance(self.profile, dict) and isinstance(self.profile.get("candidate"), dict):
+            return self.profile["candidate"]
+        return self.profile if isinstance(self.profile, dict) else {}
+
+    def _roadmap_prompt_section(self) -> str:
+        """Returns roadmap context only if the user has completed at least one roadmap module."""
+        progress = getattr(self, "roadmap_progress", None) or {}
+        if not any(k.startswith("sk_p") and v is True for k, v in progress.items()):
+            return ""
+        return f"\nЗАВЪРШЕНИ КУРСОВЕ И УСВОЕНИ УМЕНИЯ (Skill Roadmap):\n{self._get_learned_skills()}\n"
+
+    def _standard_fallback_models(self) -> List[str]:
+        candidates = (
+            ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+            if self.is_agent_model()
+            else [self.model_name, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+        )
+        seen = set()
+        return [m for m in candidates if m and not (m in seen or seen.add(m))]
+
     def analyze_job(self, title: str, company: str, location: str, description: str, language: str = "en") -> Dict[str, Any]:
         """
-        Анализира обявата чрез Gemini. Ако липсва API ключ, използва евристичен фолбек.
+        Анализира обявата чрез Gemini. Ако липсва API ключ или Gemini е недостъпен, използва профилна евристика.
         """
         if not self.is_configured():
-            return self._heuristic_fallback(title, description)
+            return self._heuristic_fallback(title, description, language=language, reason="no_key")
 
-        profile_dict = self.profile if "name" in self.profile else self.profile.get("candidate", {})
+        profile_dict = self._profile_dict()
         candidate_info = json.dumps(profile_dict, ensure_ascii=False, indent=2)
-        learned_skills = self._get_learned_skills()
+        roadmap_section = self._roadmap_prompt_section()
 
         prompt = f"""
-Ти си елитен технически кариерен консултант и Agentic AI архитект.
-Анализирай следната обява за работа спрямо профила и целите на кандидата.
+Ти си опитен кариерен консултант и рекрутър.
+Анализирай следната обява за работа спрямо профила, опита, уменията и целевите роли на кандидата.
 
 КАНДИДАТ (ПРОФИЛ И ЦЕЛИ):
 {candidate_info}
-
-УСПЕШНО ЗАВЪРШЕНИ КУРСОВЕ И УСВОЕНИ УМЕНИЯ ОТ КАНДИДАТА (от Skill Roadmap):
-{learned_skills}
-ВНИМАНИЕ: Кандидатът се насочва към търсените роли (target_roles) и технологии (target_skills), като използва досегашния си опит (current_title, current_skills) и завършените AI курсове като силен инженерен фундамент. Мачът (match_score) трябва да оценява доколко обявата съвпада с новите му кариерни цели, а липсващите умения да посочват какво конкретно му липсва за позицията.
+{roadmap_section}
+Оценявай обявата строго спрямо профила и целевите роли на кандидата (current_title, current_skills, target_roles, summary). Посочи кои умения от профила съвпадат и кои конкретни изисквания от обявата липсват.
 
 ОБЯВА ЗА РАБОТА:
 - Заглавие: {title}
@@ -275,10 +295,10 @@ class GeminiJobAnalyzer:
 ЗАДАЧА:
 Върни САМО валиден JSON обект със следния формат:
 {{
-  "match_score": <цяло число от 0 до 100, показващо колко обявата е подходяща за целите на кандидата (Agentic AI, LLM, Python)>,
+  "match_score": <цяло число от 0 до 100, показващо доколко обявата подхожда на профила и целите на кандидата>,
   "ai_summary": "<2-3 изречения: какво представлява позицията и основната дейност>",
   "matched_skills": ["<умение 1>", "<умение 2>"],
-  "missing_skills": ["<технология или изискване, което липсва и е добре да се научи за портфолиото>"],
+  "missing_skills": ["<изискване от обявата, което липсва в профила на кандидата>"],
   "recommendation": "<'apply' | 'save_for_learning' | 'skip'>",
   "cover_letter_intro": "<кратък, убедителен уводен параграф за кандидатстване, персонализиран за тази обява>"
 }}
@@ -303,22 +323,15 @@ class GeminiJobAnalyzer:
                 if response:
                     raw_text = _extract_interaction_text(response)
             except Exception as e:
-                print(f"⚠️ Грешка при анализ с Interactions API ({e}). Използване на евристика...")
-                return self._heuristic_fallback(title, description)
-        else:
+                print(f"⚠️ Грешка при анализ с Interactions API ({e}). Пробвам стандартен Gemini модел...")
+
+        if not raw_text:
             config = types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=JobMatchSchema,
                 temperature=0.2,
             )
-
-            response = None
-            candidate_models = [self.model_name, "gemini-3.5-flash-lite", "gemini-2.5-pro"]
-            # Премахваме дубликати, запазвайки реда
-            seen_models = set()
-            models_to_try = [m for m in candidate_models if not (m in seen_models or seen_models.add(m))]
-
-            for m in models_to_try:
+            for m in self._standard_fallback_models():
                 try:
                     response = self.client.models.generate_content(
                         model=m,
@@ -329,11 +342,11 @@ class GeminiJobAnalyzer:
                         raw_text = response.text
                         break
                 except Exception as e:
-                    # Ако моделът е претоварен (503) или недостъпен, опитваме следващия
+                    print(f"⚠️ Модел {m} върна грешка при analyze_job: {e}")
                     continue
 
         if not raw_text:
-            return self._heuristic_fallback(title, description)
+            return self._heuristic_fallback(title, description, language=language, reason="api_error")
 
         try:
             data = json.loads(_clean_json_text(raw_text))
@@ -354,7 +367,7 @@ class GeminiJobAnalyzer:
             })
         except Exception as e:
             print(f"⚠️ Грешка при парсване на JSON ({e}). Използване на евристика...")
-            return self._heuristic_fallback(title, description)
+            return self._heuristic_fallback(title, description, language=language, reason="api_error")
 
     def analyze_jobs_batch(self, jobs: List[Dict[str, Any]], language: str = "en") -> Dict[str, Dict[str, Any]]:
         """
@@ -366,13 +379,13 @@ class GeminiJobAnalyzer:
 
         if not self.is_configured():
             return {
-                j["job_id"]: self._heuristic_fallback(j["title"], j["description"])
+                j["job_id"]: self._heuristic_fallback(j["title"], j["description"], language=language, reason="no_key")
                 for j in jobs
             }
 
-        profile_dict = self.profile if "name" in self.profile else self.profile.get("candidate", {})
+        profile_dict = self._profile_dict()
         candidate_info = json.dumps(profile_dict, ensure_ascii=False, indent=2)
-        learned_skills = self._get_learned_skills()
+        roadmap_section = self._roadmap_prompt_section()
 
         job_blocks = []
         for idx, j in enumerate(jobs, 1):
@@ -388,15 +401,13 @@ class GeminiJobAnalyzer:
         all_jobs_text = "\n---\n".join(job_blocks)
 
         prompt = f"""
-Ти си елитен технически кариерен консултант и Agentic AI архитект.
-Анализирай следните {len(jobs)} обяви за работа спрямо профила и целите на кандидата.
+Ти си опитен кариерен консултант и рекрутър.
+Анализирай следните {len(jobs)} обяви за работа спрямо профила, опита, уменията и целевите роли на кандидата.
 
 КАНДИДАТ (ПРОФИЛ И ЦЕЛИ):
 {candidate_info}
-
-УСПЕШНО ЗАВЪРШЕНИ КУРСОВЕ И УСВОЕНИ УМЕНИЯ ОТ КАНДИДАТА (от Skill Roadmap):
-{learned_skills}
-ВНИМАНИЕ: Кандидатът се насочва към търсените роли (target_roles) и технологии (target_skills), като използва досегашния си опит (current_title, current_skills) и завършените AI курсове като силен инженерен фундамент. Мачът (match_score) трябва да оценява доколко обявата съвпада с новите му кариерни цели, а липсващите умения да посочват какво конкретно му липсва за позицията.
+{roadmap_section}
+Оценявай всяка обява строго спрямо профила и целевите роли на кандидата (current_title, current_skills, target_roles, summary). Посочи кои умения от профила съвпадат и кои конкретни изисквания от обявата липсват.
 
 СПИСЪК С ОБЯВИ ЗА ПАКЕТНА ОЦЕНКА:
 {all_jobs_text}
@@ -409,7 +420,7 @@ class GeminiJobAnalyzer:
     "match_score": <цяло число от 0 до 100>,
     "ai_summary": "<2-3 изречения: какво представлява позицията и основните отговорности>",
     "matched_skills": ["<умение 1>", "<умение 2>"],
-    "missing_skills": ["<липсваща технология/изискване за портфолиото>"],
+    "missing_skills": ["<изискване от обявата, което липсва в профила на кандидата>"],
     "recommendation": "<'apply' | 'save_for_learning' | 'skip'>",
     "cover_letter_intro": "<кратък персонализиран уводен абзац за кандидатстване>"
   }}
@@ -430,18 +441,14 @@ class GeminiJobAnalyzer:
                 if response:
                     raw_text = _extract_interaction_text(response)
             except Exception as e:
-                print(f"⚠️ Грешка при пакетен анализ с Interactions API ({e})")
-        else:
+                print(f"⚠️ Грешка при пакетен анализ с Interactions API ({e}). Пробвам стандартен Gemini модел...")
+
+        if not raw_text:
             config = types.GenerateContentConfig(
                 response_mime_type="application/json",
                 temperature=0.2,
             )
-
-            candidate_models = [self.model_name, "gemini-3.5-flash-lite", "gemini-2.5-pro"]
-            seen_models = set()
-            models_to_try = [m for m in candidate_models if not (m in seen_models or seen_models.add(m))]
-
-            for m in models_to_try:
+            for m in self._standard_fallback_models():
                 try:
                     response = self.client.models.generate_content(
                         model=m,
@@ -451,7 +458,8 @@ class GeminiJobAnalyzer:
                     if response and response.text:
                         raw_text = response.text
                         break
-                except Exception:
+                except Exception as e:
+                    print(f"⚠️ Модел {m} върна грешка при пакетен анализ: {e}")
                     continue
 
         results = {}
@@ -479,87 +487,115 @@ class GeminiJobAnalyzer:
             except Exception as e:
                 print(f"⚠️ Грешка при парсване на пакетния JSON: {e}")
 
-        # За всяка обява, която евентуално липсва в отговора, прилагаме евристика
+        # За всяка обява, която евентуално липсва в отговора, прилагаме профилна евристика
         for j in jobs:
             jid = j["job_id"]
             if jid not in results:
-                results[jid] = self._heuristic_fallback(j["title"], j["description"])
+                results[jid] = self._heuristic_fallback(j["title"], j["description"], language=language, reason="api_error")
 
         return results
 
     def generate_full_cover_letter(self, title: str, company: str, description: str, language: str = "en") -> str:
         """Генерира пълно, персонализирано мотивационно писмо."""
         if not self.is_configured():
-            return "Необходим е GEMINI_API_KEY за генериране на пълно мотивационно писмо."
+            return (
+                "Необходим е Gemini API ключ в Настройки за генериране на мотивационно писмо."
+                if language == "bg"
+                else "Add a Gemini API key in Settings to generate a cover letter."
+            )
 
-        profile_dict = self.profile if "name" in self.profile else self.profile.get("candidate", {})
+        profile_dict = self._profile_dict()
         candidate_info = json.dumps(profile_dict, ensure_ascii=False, indent=2)
+        roadmap_section = self._roadmap_prompt_section()
 
         prompt = f"""
 Напиши силно, професионално и модерно мотивационно писмо за позицията '{title}' в '{company}'.
 Писмото трябва да е на езика на обявата (ако обявата е на английски - на английски, ако е на български - на български). Писмото отива при работодателя, затова езикът на интерфейса не важи тук.
-Кандидатът се преквалифицира в Agentic AI Engineering и разработва проекти с LangChain, CrewAI, AutoGen, LlamaIndex, RAG и Python.
+Използвай единствено реалния опит, умения и цели от профила на кандидата по-долу — не измисляй умения или технологии, които липсват в профила.
 
 Профил на кандидата:
 {candidate_info}
-
+{roadmap_section}
 Описание на обявата:
 {description[:4000]}
 """
         try:
             if self.is_agent_model():
-                response = self.client.interactions.create(
-                    agent=self.model_name,
-                    input=prompt,
-                )
-                return _extract_interaction_text(response).strip()
-            else:
-                candidate_models = [self.model_name, "gemini-3.5-flash", "gemini-2.5-pro"]
-                seen_models = set()
-                models_to_try = [m for m in candidate_models if not (m in seen_models or seen_models.add(m))]
-                last_err = None
-                for m in models_to_try:
-                    try:
-                        response = self.client.models.generate_content(
-                            model=m,
-                            contents=prompt,
-                        )
-                        if response and response.text:
-                            return response.text.strip()
-                    except Exception as me:
-                        last_err = me
-                        continue
-                return f"Грешка при генериране: {last_err or 'Всички модели върнаха грешка'}"
+                try:
+                    response = self.client.interactions.create(
+                        agent=self.model_name,
+                        input=prompt,
+                    )
+                    text = _extract_interaction_text(response).strip()
+                    if text:
+                        return text
+                except Exception as e:
+                    print(f"⚠️ Грешка при cover letter с Interactions API ({e}). Пробвам стандартен Gemini модел...")
+
+            last_err = None
+            for m in self._standard_fallback_models():
+                try:
+                    response = self.client.models.generate_content(
+                        model=m,
+                        contents=prompt,
+                    )
+                    if response and response.text:
+                        return response.text.strip()
+                except Exception as me:
+                    last_err = me
+                    continue
+            return f"Грешка при генериране: {last_err or 'Всички модели върнаха грешка'}"
         except Exception as e:
             return f"Грешка при генериране: {e}"
 
-    def _heuristic_fallback(self, title: str, description: str) -> Dict[str, Any]:
-        """Проста базова оценка, когато все още не е въведен Gemini API ключ."""
-        text = (title + " " + description).lower()
-        score = 40
-        matched = []
-        missing = []
+    def _heuristic_fallback(
+        self,
+        title: str,
+        description: str,
+        language: str = "en",
+        reason: str = "no_key",
+    ) -> Dict[str, Any]:
+        """Проста профилна оценка, когато няма Gemini API ключ или Gemini API е временно недостъпно."""
+        from src.intelligence.skills import canonical_skills
 
-        keywords_check = {
-            "agentic": 25, "agent": 15, "langchain": 20, "llamaindex": 20,
-            "crewai": 20, "autogen": 20, "llm": 20, "rag": 15,
-            "python": 10, "generative ai": 15, "ai": 10, "fastapi": 10
-        }
+        text = f"{title} {description}".lower()
+        user_skills = canonical_skills(self.profile, self.roadmap_progress)
 
-        for kw, pts in keywords_check.items():
-            if kw in text:
-                score += pts
-                matched.append(kw.upper())
-            else:
-                if kw in ["langchain", "llamaindex", "rag", "crewai"]:
-                    missing.append(kw.upper())
+        matched: List[str] = []
+        for skill in user_skills:
+            s_low = skill.strip().lower()
+            if not s_low:
+                continue
+            pat = rf"(?<!\w){re.escape(s_low)}(?!\w)" if len(s_low) <= 3 else re.escape(s_low)
+            if re.search(pat, text):
+                matched.append(skill)
 
-        score = min(score, 95)
+        # Score based on matched user skills and target roles (never hardcoded to a single profession)
+        profile_dict = self._profile_dict()
+        target_roles = [str(r).strip().lower() for r in (profile_dict.get("target_roles") or []) if str(r).strip()]
+        role_hit = any(r in (title or "").lower() for r in target_roles)
+
+        score = 40 + min(40, len(matched) * 12) + (15 if role_hit else 0)
+        score = max(25, min(90, score))
+
+        if reason == "api_error":
+            summary = (
+                f"Позиция „{title}“. (Временна грешка при Gemini анализа — показана е базова оценка по профила ти.)"
+                if language == "bg"
+                else f"Position '{title}'. (Gemini analysis temporarily unavailable — showing basic profile match.)"
+            )
+        else:
+            summary = (
+                f"Позиция „{title}“. (Базова оценка без Gemini API ключ — добави ключ в Настройки за пълен AI анализ.)"
+                if language == "bg"
+                else f"Position '{title}'. (Basic match without a Gemini API key — add a key in Settings for full AI analysis.)"
+            )
+
         return self._reconcile({
             "match_score": score,
-            "ai_summary": f"Позиция '{title}'. (Базов евристичен анализ без Gemini ключ).",
-            "matched_skills": matched[:6],
-            "missing_skills": missing[:4],
-            "cover_letter": "Добави GEMINI_API_KEY в .env за пълно AI мотивационно писмо.",
-            "recommendation": "apply" if score >= 70 else "save_for_learning"
+            "ai_summary": summary,
+            "matched_skills": matched[:8],
+            "missing_skills": [],
+            "cover_letter": "",
+            "recommendation": "apply" if score >= 70 else "save_for_learning",
         })

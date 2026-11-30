@@ -179,7 +179,7 @@ class StandardMessageResponse(BaseModel):
 
 class SettingsResponse(BaseModel):
     gemini_api_key_masked: Optional[str] = None
-    gemini_model: str = "gemini-3.5-flash"
+    gemini_model: str = "gemini-2.5-flash"
     available_models: List[str] = Field(default_factory=list)
     blacklist_title: List[str] = Field(default_factory=list)
     blacklist_companies: List[str] = Field(default_factory=list)

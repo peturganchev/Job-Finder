@@ -443,8 +443,8 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
 
         return {
           gemini_api_key_masked: row.gemini_api_key_masked || null,
-          gemini_model: row.gemini_model || 'gemini-3.5-flash',
-          available_models: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-pro'],
+          gemini_model: row.gemini_model || 'gemini-2.5-flash',
+          available_models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'antigravity-preview-latest'],
           blacklist_title: row.blacklist_titles || [],
           blacklist_companies: row.blacklist_companies || [],
           search_keywords: row.keywords || [],
@@ -481,8 +481,8 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
   // 3. Return sensible defaults immediately
   return {
     gemini_api_key_masked: null,
-    gemini_model: 'gemini-3.5-flash',
-    available_models: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-pro'],
+    gemini_model: 'gemini-2.5-flash',
+    available_models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'antigravity-preview-latest'],
     blacklist_title: [],
     blacklist_companies: [],
     search_keywords: [],
