@@ -389,8 +389,13 @@ def _run_search_job(
 
                     if not repo.exists(job.url):
                         details = scraper.extract_job_details(job.url)
+                        if details.get("expired"):
+                            scraper_skipped += 1
+                            continue
                         if details.get("description"):
                             job.description = details["description"]
+                        if details.get("company"):
+                            job.company = details["company"]
                         if details.get("salary"):
                             job.salary = details["salary"]
                         if details.get("posted_date"):
