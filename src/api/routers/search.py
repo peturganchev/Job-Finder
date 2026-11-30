@@ -22,6 +22,7 @@ from src.api.dependencies import (
     get_ui_lang,
     get_user_settings_client,
 )
+from src.api.i18n import msg
 from src.database.repository import get_repository
 from src.intelligence.gemini_analyzer import GeminiJobAnalyzer
 from src.scrapers.dev_bg import DevBgScraper
@@ -146,10 +147,22 @@ def execute_search_job(
         _run_search_job(task_id, request, user_id, access_token, language)
     except Exception as e:
         print(f"⚠️ Search task {task_id} crashed: {e}")
-        _update_task(task_id, status_str="failed", error="Търсенето прекъсна поради вътрешна грешка.", user_id=user_id, access_token=access_token)
+        _update_task(
+            task_id,
+            status_str="failed",
+            error=msg(language, "Search stopped due to an internal error.", "Търсенето прекъсна поради вътрешна грешка."),
+            user_id=user_id,
+            access_token=access_token,
+        )
     finally:
         if TASK_REGISTRY.get(task_id, {}).get("status") in ("pending", "running"):
-            _update_task(task_id, status_str="failed", error="Търсенето приключи неочаквано.", user_id=user_id, access_token=access_token)
+            _update_task(
+                task_id,
+                status_str="failed",
+                error=msg(language, "Search ended unexpectedly.", "Търсенето приключи неочаквано."),
+                user_id=user_id,
+                access_token=access_token,
+            )
 
 
 def _run_search_job(
@@ -162,7 +175,14 @@ def _run_search_job(
     """
     Background worker that runs the multi-portal scraper pipeline.
     """
-    _update_task(task_id, status_str="running", progress=5, log_msg="🚀 Стартиране на фоновата задача за търсене...", user_id=user_id, access_token=access_token)
+    _update_task(
+        task_id,
+        status_str="running",
+        progress=5,
+        log_msg=msg(language, "🚀 Starting background search task...", "🚀 Стартиране на фоновата задача за търсене..."),
+        user_id=user_id,
+        access_token=access_token,
+    )
 
     repo = get_repository(user_id=user_id, access_token=access_token)
     db_settings = _load_user_settings(user_id, access_token)
@@ -180,15 +200,31 @@ def _run_search_job(
 
     keywords = cap_keywords(request.keywords or user_keywords)
     if not keywords:
-        _update_task(task_id, status_str="failed", error="Добави поне една ключова дума, за да сканираш.", user_id=user_id, access_token=access_token)
+        _update_task(
+            task_id,
+            status_str="failed",
+            error=msg(language, "Add at least one keyword to scan.", "Добави поне една ключова дума, за да сканираш."),
+            user_id=user_id,
+            access_token=access_token,
+        )
         return
 
     if request.clear_all:
         cnt = repo.delete_all_jobs(only_new=False)
-        _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} съществуващи позиции от списъка.", user_id=user_id, access_token=access_token)
+        _update_task(
+            task_id,
+            log_msg=msg(language, f"🗑️ Cleared {cnt} existing positions from the list.", f"🗑️ Изчистени {cnt} съществуващи позиции от списъка."),
+            user_id=user_id,
+            access_token=access_token,
+        )
     elif request.clear_new:
         cnt = repo.delete_all_jobs(only_new=True)
-        _update_task(task_id, log_msg=f"🗑️ Изчистени {cnt} позиции със статус 'нови'.", user_id=user_id, access_token=access_token)
+        _update_task(
+            task_id,
+            log_msg=msg(language, f"🗑️ Cleared {cnt} positions with status 'new'.", f"🗑️ Изчистени {cnt} позиции със статус 'нови'."),
+            user_id=user_id,
+            access_token=access_token,
+        )
 
     max_jobs = max(1, min(int(request.max_jobs or user_max_jobs or 15), 100))
 
@@ -213,7 +249,11 @@ def _run_search_job(
     _update_task(
         task_id,
         progress=10,
-        log_msg=f"📋 Активни източници: {', '.join(active_sources)} | Ключови думи: {', '.join(keywords)}",
+        log_msg=msg(
+            language,
+            f"📋 Active sources: {', '.join(active_sources)} | Keywords: {', '.join(keywords)}",
+            f"📋 Активни източници: {', '.join(active_sources)} | Ключови думи: {', '.join(keywords)}",
+        ),
         user_id=user_id,
         access_token=access_token,
     )
@@ -249,7 +289,12 @@ def _run_search_job(
     total_found = 0
 
     if "jobs.bg" in normalized_sources or "jobs_bg" in normalized_sources:
-        _update_task(task_id, log_msg="🔍 Търсене в каталога на jobs.bg...", user_id=user_id, access_token=access_token)
+        _update_task(
+            task_id,
+            log_msg=msg(language, "🔍 Searching jobs.bg catalog...", "🔍 Търсене в каталога на jobs.bg..."),
+            user_id=user_id,
+            access_token=access_token,
+        )
         try:
             bg_jobs = repo.search_jobs_bg(keywords=keywords, limit=max_jobs * 2)
             bg_added = 0
@@ -274,21 +319,46 @@ def _run_search_job(
                         access_token=access_token,
                     )
             if bg_added > 0:
-                _update_task(task_id, log_msg=f"   ✅ jobs.bg: Добавени {bg_added} позиции от каталога.", user_id=user_id, access_token=access_token)
+                _update_task(
+                    task_id,
+                    log_msg=msg(language, f"   ✅ jobs.bg: Added {bg_added} positions from catalog.", f"   ✅ jobs.bg: Добавени {bg_added} позиции от каталога."),
+                    user_id=user_id,
+                    access_token=access_token,
+                )
             elif bg_skipped > 0:
-                _update_task(task_id, log_msg=f"   ℹ️ jobs.bg: Всички {bg_skipped} съответстващи позиции вече са в списъка ви.", user_id=user_id, access_token=access_token)
+                _update_task(
+                    task_id,
+                    log_msg=msg(language, f"   ℹ️ jobs.bg: All {bg_skipped} matching positions are already in your list.", f"   ℹ️ jobs.bg: Всички {bg_skipped} съответстващи позиции вече са в списъка ви."),
+                    user_id=user_id,
+                    access_token=access_token,
+                )
             else:
-                _update_task(task_id, log_msg="   ℹ️ jobs.bg: Няма намерени позиции в каталога за тези ключови думи.", user_id=user_id, access_token=access_token)
+                _update_task(
+                    task_id,
+                    log_msg=msg(language, "   ℹ️ jobs.bg: No positions found in catalog for these keywords.", "   ℹ️ jobs.bg: Няма намерени позиции в каталога за тези ключови думи."),
+                    user_id=user_id,
+                    access_token=access_token,
+                )
         except Exception as e:
             print(f"⚠️ jobs.bg catalog search failed ({task_id}): {e}")
-            _update_task(task_id, log_msg="   ⚠️ Грешка при търсене в каталога на jobs.bg.", user_id=user_id, access_token=access_token)
+            _update_task(
+                task_id,
+                log_msg=msg(language, "   ⚠️ Error searching jobs.bg catalog.", "   ⚠️ Грешка при търсене в каталога на jobs.bg."),
+                user_id=user_id,
+                access_token=access_token,
+            )
 
     step_increment = 60 / max(1, len(scrapers) if scrapers else 1)
     current_prog = 15.0
 
     try:
         for scraper in scrapers:
-            _update_task(task_id, log_msg=f"🔍 Обхождане на {scraper.name}...", user_id=user_id, access_token=access_token)
+            _update_task(
+                task_id,
+                log_msg=msg(language, f"🔍 Crawling {scraper.name}...", f"🔍 Обхождане на {scraper.name}..."),
+                user_id=user_id,
+                access_token=access_token,
+            )
             try:
                 found = scraper.search(keywords=keywords, max_jobs=max_jobs)
                 scraper_added = 0
@@ -316,7 +386,7 @@ def _run_search_job(
                         _update_task(
                             task_id,
                             jobs_found=total_found,
-                            log_msg=f"   ✨ Намерена: {job.title} @ {job.company}",
+                            log_msg=msg(language, f"   ✨ Found: {job.title} @ {job.company}", f"   ✨ Намерена: {job.title} @ {job.company}"),
                             user_id=user_id,
                             access_token=access_token,
                         )
@@ -326,55 +396,86 @@ def _run_search_job(
                     if last_err:
                         _update_task(
                             task_id,
-                            log_msg=f"   ⚠️ {scraper.name}: 0 нови позиции. {last_err}.",
+                            log_msg=msg(language, f"   ⚠️ {scraper.name}: 0 new positions. {last_err}.", f"   ⚠️ {scraper.name}: 0 нови позиции. {last_err}."),
                             user_id=user_id,
                             access_token=access_token,
                         )
                         if "DataDome" in last_err or "Cloudflare" in last_err or "Datacenter" in last_err:
                             _update_task(
                                 task_id,
-                                log_msg=f"   💡 {scraper.name}: Защитата блокира облачни хостинги (Render). Стартирайте локалния уъркър ('python run.py --search') от домашния си компютър – той синхронизира автоматично с Supabase!",
+                                log_msg=msg(
+                                    language,
+                                    f"   💡 {scraper.name}: Protection blocks cloud hosts (Render). Run the local worker ('python run.py --search') from your home computer — it syncs automatically with Supabase!",
+                                    f"   💡 {scraper.name}: Защитата блокира облачни хостинги (Render). Стартирайте локалния уъркър ('python run.py --search') от домашния си компютър – той синхронизира автоматично с Supabase!",
+                                ),
                                 user_id=user_id,
                                 access_token=access_token,
                             )
                     else:
                         _update_task(
                             task_id,
-                            log_msg=f"   ℹ️ {scraper.name}: 0 нови позиции (няма намерени резултати за зададените филтри).",
+                            log_msg=msg(
+                                language,
+                                f"   ℹ️ {scraper.name}: 0 new positions (no results found for the given filters).",
+                                f"   ℹ️ {scraper.name}: 0 нови позиции (няма намерени резултати за зададените филтри).",
+                            ),
                             user_id=user_id,
                             access_token=access_token,
                         )
                 elif scraper_added == 0 and scraper_skipped > 0:
                     _update_task(
                         task_id,
-                        log_msg=f"   ℹ️ {scraper.name}: Всички {scraper_skipped} намерени позиции вече са в каталога ви (пропуснати като дубликати).",
+                        log_msg=msg(
+                            language,
+                            f"   ℹ️ {scraper.name}: All {scraper_skipped} found positions are already in your catalog (skipped as duplicates).",
+                            f"   ℹ️ {scraper.name}: Всички {scraper_skipped} намерени позиции вече са в каталога ви (пропуснати като дубликати).",
+                        ),
                         user_id=user_id,
                         access_token=access_token,
                     )
                 elif scraper_skipped > 0:
                     _update_task(
                         task_id,
-                        log_msg=f"   ✅ {scraper.name}: {scraper_added} нови добавени ({scraper_skipped} съществуващи пропуснати).",
+                        log_msg=msg(
+                            language,
+                            f"   ✅ {scraper.name}: {scraper_added} new added ({scraper_skipped} existing skipped).",
+                            f"   ✅ {scraper.name}: {scraper_added} нови добавени ({scraper_skipped} съществуващи пропуснати).",
+                        ),
                         user_id=user_id,
                         access_token=access_token,
                     )
                 else:
                     _update_task(
                         task_id,
-                        log_msg=f"   ✅ {scraper.name}: {scraper_added} нови позиции успешно добавени.",
+                        log_msg=msg(
+                            language,
+                            f"   ✅ {scraper.name}: {scraper_added} new positions added successfully.",
+                            f"   ✅ {scraper.name}: {scraper_added} нови позиции успешно добавени.",
+                        ),
                         user_id=user_id,
                         access_token=access_token,
                     )
 
             except Exception as scraper_err:
                 print(f"⚠️ Scraper {scraper.name} failed ({task_id}): {scraper_err}")
-                _update_task(task_id, log_msg=f"⚠️ Грешка при {scraper.name}.", user_id=user_id, access_token=access_token)
+                _update_task(
+                    task_id,
+                    log_msg=msg(language, f"⚠️ Error with {scraper.name}.", f"⚠️ Грешка при {scraper.name}."),
+                    user_id=user_id,
+                    access_token=access_token,
+                )
 
             current_prog += step_increment
             _update_task(task_id, progress=int(current_prog), user_id=user_id, access_token=access_token)
 
         if new_jobs:
-            _update_task(task_id, progress=80, log_msg=f"🧠 AI Оценка на {len(new_jobs)} нови обяви с Gemini...", user_id=user_id, access_token=access_token)
+            _update_task(
+                task_id,
+                progress=80,
+                log_msg=msg(language, f"🧠 AI scoring {len(new_jobs)} new jobs with Gemini...", f"🧠 AI Оценка на {len(new_jobs)} нови обяви с Gemini..."),
+                user_id=user_id,
+                access_token=access_token,
+            )
             analyzer = GeminiJobAnalyzer(
                 api_key=user_key,
                 model_name=user_model,
@@ -408,16 +509,30 @@ def _run_search_job(
                             missing_skills=res.get("missing_skills", []),
                             cover_letter=res.get("cover_letter", ""),
                         )
-                        _update_task(task_id, log_msg=f"   📊 Мач {score}%: {j.title} @ {j.company}", user_id=user_id, access_token=access_token)
+                        _update_task(
+                            task_id,
+                            log_msg=msg(language, f"   📊 Match {score}%: {j.title} @ {j.company}", f"   📊 Мач {score}%: {j.title} @ {j.company}"),
+                            user_id=user_id,
+                            access_token=access_token,
+                        )
                 except Exception as ai_err:
                     print(f"⚠️ AI analysis failed ({task_id}): {ai_err}")
-                    _update_task(task_id, log_msg="⚠️ Грешка при AI анализ.", user_id=user_id, access_token=access_token)
+                    _update_task(
+                        task_id,
+                        log_msg=msg(language, "⚠️ Error during AI analysis.", "⚠️ Грешка при AI анализ."),
+                        user_id=user_id,
+                        access_token=access_token,
+                    )
 
         _update_task(
             task_id,
             status_str="completed",
             progress=100,
-            log_msg=f"🎉 Търсенето приключи успешно! Добавени {total_found} нови обяви.",
+            log_msg=msg(
+                language,
+                f"🎉 Search completed successfully! Added {total_found} new jobs.",
+                f"🎉 Търсенето приключи успешно! Добавени {total_found} нови обяви.",
+            ),
             jobs_found=total_found,
             user_id=user_id,
             access_token=access_token,
@@ -428,8 +543,8 @@ def _run_search_job(
         _update_task(
             task_id,
             status_str="failed",
-            error="Търсенето се провали поради вътрешна грешка.",
-            log_msg="❌ Фатална грешка при търсенето.",
+            error=msg(language, "Search failed due to an internal error.", "Търсенето се провали поради вътрешна грешка."),
+            log_msg=msg(language, "❌ Fatal error during search.", "❌ Фатална грешка при търсенето."),
             user_id=user_id,
             access_token=access_token,
         )
@@ -455,13 +570,13 @@ def start_search(
         if _has_active_task(user_id):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Вече има активно търсене. Изчакайте го да приключи.",
+                detail=msg(lang, "A search is already active. Please wait for it to finish.", "Вече има активно търсене. Изчакайте го да приключи."),
             )
         _update_task(
             task_id=task_id,
             status_str="pending",
             progress=0,
-            log_msg=f"Инициализирана задача {task_id}",
+            log_msg=msg(lang, f"Initialized task {task_id}", f"Инициализирана задача {task_id}"),
             user_id=user_id,
             access_token=access_token,
         )

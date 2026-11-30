@@ -79,7 +79,13 @@ def test_endpoint_no_key_400(api):
 def test_endpoint_empty_input_no_profile_400(api):
     api(FakeAnalyzer(GOOD))
     res = TestClient(app).post("/api/cv/suggest-keywords", json={"city": "София"})
-    assert res.status_code == 400 and "Профил" in res.json()["detail"]
+    assert res.status_code == 400 and "Profile" in res.json()["detail"]
+    res_bg = TestClient(app).post(
+        "/api/cv/suggest-keywords",
+        json={"city": "София"},
+        headers={"X-UI-Language": "bg"},
+    )
+    assert res_bg.status_code == 400 and "Профил" in res_bg.json()["detail"]
 
 
 def test_endpoint_empty_model_output_500(api):

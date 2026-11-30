@@ -269,7 +269,15 @@ def test_settings_flow():
     assert verify_res.status_code == 200
     verify_data = verify_res.json()
     assert verify_data["valid"] is False
-    assert "Грешка" in verify_data["message"]
+    assert "Error" in verify_data["message"]
+
+    verify_bg = client.post(
+        "/api/settings/verify-gemini",
+        json={"api_key": "invalid_test_key"},
+        headers={"X-UI-Language": "bg"},
+    )
+    assert verify_bg.status_code == 200
+    assert "Грешка" in verify_bg.json()["message"]
     print("✅ POST /api/settings/verify-gemini passed (Validation handled gracefully)")
 
 

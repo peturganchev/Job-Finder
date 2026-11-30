@@ -18,6 +18,7 @@ from src.api.schemas import (
     KeywordSuggestResponse,
 )
 from src.api.dependencies import get_repo, get_analyzer, get_current_user_required, get_ui_lang
+from src.api.i18n import msg
 from src.intelligence.cv_parser import CVAIExtractor
 from src.intelligence.keyword_advisor import suggest_keywords
 
@@ -29,25 +30,35 @@ MAX_CV_PAGES = 20
 MAX_CV_TEXT_CHARS = 50_000
 
 
-def _extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
+def _extract_text_from_pdf_bytes(pdf_bytes: bytes, lang: str = "en") -> str:
     """Extracts text from a size- and page-capped PDF using pypdf."""
     import pypdf
 
     if not pdf_bytes.startswith(b"%PDF"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файлът не е валиден PDF.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=msg(lang, "File is not a valid PDF.", "Файлът не е валиден PDF."),
+        )
     try:
         reader = pypdf.PdfReader(io.BytesIO(pdf_bytes))
         if len(reader.pages) > MAX_CV_PAGES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"PDF файлът е твърде дълъг (над {MAX_CV_PAGES} страници).",
+                detail=msg(
+                    lang,
+                    f"PDF file is too long (over {MAX_CV_PAGES} pages).",
+                    f"PDF файлът е твърде дълъг (над {MAX_CV_PAGES} страници).",
+                ),
             )
         extracted_text = [t for page in reader.pages if (t := page.extract_text())]
     except HTTPException:
         raise
     except Exception as e:
         print(f"⚠️ PDF parse error: {e}")
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="PDF файлът не може да бъде прочетен.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=msg(lang, "PDF file could not be read.", "PDF файлът не може да бъде прочетен."),
+        )
     return "\n".join(extracted_text).strip()[:MAX_CV_TEXT_CHARS]
 
 
@@ -104,14 +115,14 @@ async def parse_cv(
         if len(content) > MAX_CV_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail="Файлът е по-голям от 5 MB.",
+                detail=msg(lang, "File is larger than 5 MB.", "Файлът е по-голям от 5 MB."),
             )
         if not content:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Uploaded file is empty."
             )
-        raw_text = _extract_text_from_pdf_bytes(content)
+        raw_text = _extract_text_from_pdf_bytes(content, lang=lang)
     elif text:
         raw_text = text.strip()[:MAX_CV_TEXT_CHARS]
 
@@ -245,16 +256,37 @@ def suggest_search_keywords(
     lang: str = Depends(get_ui_lang),
 ):
     if analyzer is None or not analyzer.is_configured():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Добави Gemini ключ в Настройки, за да ползваш помощта от AI.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=msg(
+                lang,
+                "Add a Gemini API key in Settings to use AI help.",
+                "Добави Gemini ключ в Настройки, за да ползваш помощта от AI.",
+            ),
+        )
     profile = analyzer.profile or None
     answers = {k: v.strip() if isinstance(v, str) else v for k, v in payload.model_dump().items() if v}
     if not any(answers.get(k) for k in ("current_role", "goal", "likes")) and not profile:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Попълни поне един въпрос или качи CV в Профил.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=msg(
+                lang,
+                "Fill in at least one question or upload a CV in Profile.",
+                "Попълни поне един въпрос или качи CV в Профил.",
+            ),
+        )
     try:
         result = suggest_keywords(analyzer, answers, profile, lang)
     except Exception as e:
         print(f"⚠️ suggest-keywords error: {e}")
         result = {}
     if not result.get("keywords"):
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="AI не успя да предложи ключови думи. Опитай пак.")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=msg(
+                lang,
+                "AI could not suggest keywords. Please try again.",
+                "AI не успя да предложи ключови думи. Опитай пак.",
+            ),
+        )
     return KeywordSuggestResponse(**result)

@@ -13,6 +13,7 @@ from typing import Any, Deque, Dict, Optional, Tuple
 from fastapi import Depends, HTTPException, Request
 
 from src.api.dependencies import get_current_user_optional
+from src.api.i18n import msg, normalize_lang
 
 _HITS: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
 _WINDOWS: Dict[str, int] = {}
@@ -54,9 +55,14 @@ def rate_limit(name: str, max_calls: int, window_seconds: int):
                 hits.popleft()
             if len(hits) >= max_calls:
                 retry_after = int(window_seconds - (now - hits[0])) + 1
+                lang = normalize_lang(request.headers.get("x-ui-language"))
                 raise HTTPException(
                     status_code=429,
-                    detail="Твърде много заявки. Опитайте отново по-късно.",
+                    detail=msg(
+                        lang,
+                        "Too many requests. Please try again later.",
+                        "Твърде много заявки. Опитайте отново по-късно.",
+                    ),
                     # X-Rate-Limited tells the frontend not to treat this 429 as a cold start.
                     headers={"Retry-After": str(retry_after), "X-Rate-Limited": "1"},
                 )

@@ -18,8 +18,10 @@ from src.api.schemas import (
 )
 from src.api.dependencies import (
     get_current_user_required,
+    get_ui_lang,
     get_user_settings_client,
 )
+from src.api.i18n import msg
 from src.intelligence.gemini_analyzer import get_available_gemini_models
 
 router = APIRouter()
@@ -124,6 +126,7 @@ def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
 def update_settings(
     req: SettingsUpdateRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
+    lang: str = Depends(get_ui_lang),
 ):
     user_id = user["id"]
     client = get_user_settings_client(user.get("access_token"))
@@ -213,12 +216,16 @@ def update_settings(
     if not saved:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Настройките не бяха запазени. Опитайте отново.",
+            detail=msg(
+                lang,
+                "Settings could not be saved. Please try again.",
+                "Настройките не бяха запазени. Опитайте отново.",
+            ),
         )
 
     return StandardMessageResponse(
         success=True,
-        message="Настройките бяха обновени успешно!",
+        message=msg(lang, "Settings updated successfully!", "Настройките бяха обновени успешно!"),
     )
 
 
@@ -226,6 +233,7 @@ def update_settings(
 def verify_gemini_key(
     req: GeminiVerifyRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
+    lang: str = Depends(get_ui_lang),
 ):
     key = req.api_key.strip()
     if not key:
@@ -240,7 +248,7 @@ def verify_gemini_key(
         return GeminiVerifyResponse(
             valid=False,
             models=[],
-            message="Моля, въведете API ключ.",
+            message=msg(lang, "Please enter an API key.", "Моля, въведете API ключ."),
         )
 
     try:
@@ -266,16 +274,28 @@ def verify_gemini_key(
         return GeminiVerifyResponse(
             valid=True,
             models=final_list,
-            message=f"Успешна верификация! Достъпни са {len(final_list)} Gemini модела.",
+            message=msg(
+                lang,
+                f"Verification successful! {len(final_list)} Gemini models available.",
+                f"Успешна верификация! Достъпни са {len(final_list)} Gemini модела.",
+            ),
         )
     except Exception as e:
         print(f"⚠️ Gemini key verification failed: {e}")
-        err_msg = "Ключът не можа да бъде проверен. Опитайте отново по-късно."
+        err_msg = msg(
+            lang,
+            "The key could not be verified. Please try again later.",
+            "Ключът не можа да бъде проверен. Опитайте отново по-късно.",
+        )
         if "API_KEY_INVALID" in str(e) or "400" in str(e):
-            err_msg = "Невалиден Google Gemini API ключ. Моля, проверете ключа в Google AI Studio."
+            err_msg = msg(
+                lang,
+                "Invalid Google Gemini API key. Please check your key in Google AI Studio.",
+                "Невалиден Google Gemini API ключ. Моля, проверете ключа в Google AI Studio.",
+            )
         return GeminiVerifyResponse(
             valid=False,
             models=[],
-            message=f"Грешка: {err_msg}",
+            message=msg(lang, f"Error: {err_msg}", f"Грешка: {err_msg}"),
         )
 

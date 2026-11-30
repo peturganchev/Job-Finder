@@ -20,6 +20,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
+from src.api.i18n import msg
 from src.database.repository import JobRepository
 from src.intelligence.gemini_analyzer import GeminiJobAnalyzer
 
@@ -39,7 +40,11 @@ class MarketInsightsGenerator:
         stats = self.repo.get_stats()
 
         if not raw_jobs:
-            return "⚠️ Няма достатъчно обяви в базата данни за генериране на пазарен отчет. Първо стартирай 'python run.py --search'."
+            return msg(
+                language,
+                "⚠️ Not enough jobs in the database to generate a market report. Run a job scan first.",
+                "⚠️ Няма достатъчно обяви в базата данни за генериране на пазарен отчет. Първо стартирай 'python run.py --search'.",
+            )
 
         print(f"📊 Анализиране на {len(raw_jobs)} обяви за извличане на пазарни инсайти...")
 
@@ -47,7 +52,7 @@ class MarketInsightsGenerator:
         if self.analyzer.is_configured():
             report_content = self._generate_ai_report(raw_jobs, stats, language)
         else:
-            report_content = self._generate_heuristic_report(raw_jobs, stats)
+            report_content = self._generate_heuristic_report(raw_jobs, stats, language)
 
         # Записване на отчета във файл
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
@@ -118,12 +123,17 @@ class MarketInsightsGenerator:
                 continue
 
         if raw_report_text:
-            header = f"# 🚀 Анализ на пазара за Agentic AI роли (София & Remote)\n*Генериран на: {datetime.now().strftime('%Y-%m-%d %H:%M')}*\n\n"
+            ts = datetime.now().strftime("%Y-%m-%d %H:%M")
+            header = msg(
+                language,
+                f"# 🚀 Agentic AI Market Analysis (Sofia & Remote)\n*Generated on: {ts}*\n\n",
+                f"# 🚀 Анализ на пазара за Agentic AI роли (София & Remote)\n*Генериран на: {ts}*\n\n",
+            )
             return header + raw_report_text
 
-        return self._generate_heuristic_report(jobs, stats)
+        return self._generate_heuristic_report(jobs, stats, language)
 
-    def _generate_heuristic_report(self, jobs: List[Dict[str, str]], stats: Dict[str, Any]) -> str:
+    def _generate_heuristic_report(self, jobs: List[Dict[str, str]], stats: Dict[str, Any], language: str = "en") -> str:
         """Базов пазарен доклад при липса на Gemini API ключ."""
         tech_counter = {}
         target_techs = [
@@ -139,30 +149,73 @@ class MarketInsightsGenerator:
                     tech_counter[t] = tech_counter.get(t, 0) + 1
 
         sorted_tech = sorted(tech_counter.items(), key=lambda x: x[1], reverse=True)
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M")
 
         lines = [
-            f"# 🚀 Анализ на пазара за Agentic AI роли (София & Remote)",
-            f"*Генериран на: {datetime.now().strftime('%Y-%m-%d %H:%M')}*",
-            f"",
-            f"### 📊 Статистика на базата:",
-            f"- Общо събрани обяви: **{stats.get('total_jobs', len(jobs))}**",
-            f"- Анализирани позиции в този отчет: **{len(jobs)}**",
-            f"",
-            f"### 🛠️ Честота на споменаване на технологиите в София/Remote:",
+            msg(
+                language,
+                "# 🚀 Agentic AI Market Analysis (Sofia & Remote)",
+                "# 🚀 Анализ на пазара за Agentic AI роли (София & Remote)",
+            ),
+            msg(language, f"*Generated on: {ts}*", f"*Генериран на: {ts}*"),
+            "",
+            msg(language, "### 📊 Database Statistics:", "### 📊 Статистика на базата:"),
+            msg(
+                language,
+                f"- Total collected jobs: **{stats.get('total_jobs', len(jobs))}**",
+                f"- Общо събрани обяви: **{stats.get('total_jobs', len(jobs))}**",
+            ),
+            msg(
+                language,
+                f"- Positions analyzed in this report: **{len(jobs)}**",
+                f"- Анализирани позиции в този отчет: **{len(jobs)}**",
+            ),
+            "",
+            msg(
+                language,
+                "### 🛠️ Technology Mention Frequency (Sofia/Remote):",
+                "### 🛠️ Честота на споменаване на технологиите в София/Remote:",
+            ),
         ]
 
         for tech, count in sorted_tech:
             pct = round((count / len(jobs)) * 100) if jobs else 0
-            lines.append(f"- **{tech}**: в {count} обяви (~{pct}%)")
+            lines.append(
+                msg(
+                    language,
+                    f"- **{tech}**: in {count} jobs (~{pct}%)",
+                    f"- **{tech}**: в {count} обяви (~{pct}%)",
+                )
+            )
 
         lines.extend([
             "",
-            "### 💡 Препоръки за обучение (DeepLearning.AI) и портфолио:",
-            "1. **RAG & Vector Search:** Започни с изграждане на RAG система върху фирмена документация с Python и FastAPI.",
-            "2. **Multi-Agent Systems:** Изгради проект с CrewAI или AutoGen, където 2-3 агента си сътрудничат за решаване на бизнес казус.",
-            "3. **Tool Calling & Automation:** Практикувай свързване на LLM с реални външни API-та.",
+            msg(
+                language,
+                "### 💡 Learning (DeepLearning.AI) & Portfolio Recommendations:",
+                "### 💡 Препоръки за обучение (DeepLearning.AI) и портфолио:",
+            ),
+            msg(
+                language,
+                "1. **RAG & Vector Search:** Start by building a RAG system over company documentation with Python and FastAPI.",
+                "1. **RAG & Vector Search:** Започни с изграждане на RAG система върху фирмена документация с Python и FastAPI.",
+            ),
+            msg(
+                language,
+                "2. **Multi-Agent Systems:** Build a CrewAI or AutoGen project where 2-3 agents collaborate to solve a business use case.",
+                "2. **Multi-Agent Systems:** Изгради проект с CrewAI или AutoGen, където 2-3 агента си сътрудничат за решаване на бизнес казус.",
+            ),
+            msg(
+                language,
+                "3. **Tool Calling & Automation:** Practice connecting LLMs to real external APIs.",
+                "3. **Tool Calling & Automation:** Практикувай свързване на LLM с реални външни API-та.",
+            ),
             "",
-            "> ℹ️ *За пълен дълбок анализ и персонализирани насоки от AI, добави своя GEMINI_API_KEY в .env файла.*"
+            msg(
+                language,
+                "> ℹ️ *For a full deep-dive analysis and personalized AI guidance, add your Gemini API key in Settings.*",
+                "> ℹ️ *За пълен дълбок анализ и персонализирани насоки от AI, добави своя Gemini API ключ в Настройки.*",
+            ),
         ])
 
         return "\n".join(lines)

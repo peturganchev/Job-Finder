@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr
 
 from src.api.rate_limit import rate_limit
-from src.api.dependencies import get_current_user_required, get_supabase_client, get_service_role_client
+from src.api.dependencies import get_current_user_required, get_supabase_client, get_service_role_client, get_ui_lang
+from src.api.i18n import msg
 
 router = APIRouter()
 
@@ -196,6 +197,7 @@ def list_waitlist_requests(
 def approve_request(
     payload: WaitlistActionRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
+    lang: str = Depends(get_ui_lang),
 ):
     """
     Approves candidate, updates DB status, generates invitation link,
@@ -236,7 +238,11 @@ def approve_request(
 
     return WaitlistResponse(
         success=True,
-        message=f"Кандидатът {target_email} беше успешно одобрен." + (" Имейлът е изпратен." if email_sent else " Копирайте линка с поканата."),
+        message=msg(
+            lang,
+            f"Candidate {target_email} was approved successfully." + (" Email sent." if email_sent else " Copy the invite link."),
+            f"Кандидатът {target_email} беше успешно одобрен." + (" Имейлът е изпратен." if email_sent else " Копирайте линка с поканата."),
+        ),
         invite_url=invite_url,
         email_sent=email_sent
     )
@@ -246,6 +252,7 @@ def approve_request(
 def reject_request(
     payload: WaitlistActionRequest,
     user: Dict[str, Any] = Depends(get_current_user_required),
+    lang: str = Depends(get_ui_lang),
 ):
     """Rejects waitlist applicant."""
     client = get_supabase_client()
@@ -266,7 +273,7 @@ def reject_request(
         }).eq("id", payload.id).execute()
         return WaitlistResponse(
             success=True,
-            message="Заявката беше отказана.",
+            message=msg(lang, "Request was rejected.", "Заявката беше отказана."),
             invite_url=None,
             email_sent=False
         )
@@ -281,7 +288,7 @@ def reject_request(
     summary="Check if email is whitelisted for signup",
     dependencies=[Depends(rate_limit("waitlist_check", 10, 600))],
 )
-def check_whitelist(email: str):
+def check_whitelist(email: str, lang: str = Depends(get_ui_lang)):
     """
     Public check before registration to verify that the user was approved in the waitlist.
     """
@@ -292,7 +299,11 @@ def check_whitelist(email: str):
         return WhitelistCheckResponse(
             allowed=False,
             status="error",
-            message="Услугата за проверка на достъп е временно недостъпна."
+            message=msg(
+                lang,
+                "Access verification service is temporarily unavailable.",
+                "Услугата за проверка на достъп е временно недостъпна.",
+            ),
         )
 
     try:
@@ -301,7 +312,11 @@ def check_whitelist(email: str):
             return WhitelistCheckResponse(
                 allowed=False,
                 status="not_found",
-                message="Този имейл не е намерен в списъка с чакащи. Моля, първо заявете достъп."
+                message=msg(
+                    lang,
+                    "This email was not found on the waitlist. Please request access first.",
+                    "Този имейл не е намерен в списъка с чакащи. Моля, първо заявете достъп.",
+                ),
             )
 
         statuses = {r.get("status") for r in res.data}
@@ -311,24 +326,36 @@ def check_whitelist(email: str):
             return WhitelistCheckResponse(
                 allowed=True,
                 status="approved",
-                message="Вашият достъп е одобрен!"
+                message=msg(lang, "Your access is approved!", "Вашият достъп е одобрен!"),
             )
         elif st == "rejected":
             return WhitelistCheckResponse(
                 allowed=False,
                 status="rejected",
-                message="Заявката за този имейл е отказана от администратора."
+                message=msg(
+                    lang,
+                    "The access request for this email was rejected by the administrator.",
+                    "Заявката за този имейл е отказана от администратора.",
+                ),
             )
         else:
             return WhitelistCheckResponse(
                 allowed=False,
                 status="pending",
-                message="Вашата заявка все още се преглежда от екипа. Ще получите известие, когато бъдете одобрен."
+                message=msg(
+                    lang,
+                    "Your request is still under review by the team. You will be notified once approved.",
+                    "Вашата заявка все още се преглежда от екипа. Ще получите известие, когато бъдете одобрен.",
+                ),
             )
     except Exception as e:
         print(f"⚠️ Грешка при проверка на whitelist: {e}")
         return WhitelistCheckResponse(
             allowed=False,
             status="error",
-            message="Услугата за проверка на достъп е временно недостъпна."
+            message=msg(
+                lang,
+                "Access verification service is temporarily unavailable.",
+                "Услугата за проверка на достъп е временно недостъпна.",
+            ),
         )

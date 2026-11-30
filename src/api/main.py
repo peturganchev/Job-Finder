@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
+from src.api.i18n import lang_from_scope, msg
 from src.api.schemas import HealthResponse
 from src.api.routers import jobs, search, cv, market, settings, waitlist
 
@@ -50,9 +51,11 @@ class BodySizeLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        lang = lang_from_scope(scope)
+        too_large = msg(lang, "Request body is too large.", "Заявката е твърде голяма.")
         length = dict(scope["headers"]).get(b"content-length")
         if length and (not length.isdigit() or int(length) > MAX_REQUEST_BYTES):
-            return await JSONResponse({"detail": "Заявката е твърде голяма."}, status_code=413)(scope, receive, send)
+            return await JSONResponse({"detail": too_large}, status_code=413)(scope, receive, send)
 
         received = 0
 
@@ -63,7 +66,7 @@ class BodySizeLimitMiddleware:
                 received += len(message.get("body", b""))
                 if received > MAX_REQUEST_BYTES:
                     # FastAPI re-raises HTTPException from body parsing; other errors become 400.
-                    raise HTTPException(status_code=413, detail="Заявката е твърде голяма.")
+                    raise HTTPException(status_code=413, detail=too_large)
             return message
 
         await self.app(scope, limited_receive, send)
