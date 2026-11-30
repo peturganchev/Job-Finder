@@ -5,7 +5,14 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from src.api.schemas import cap_keywords
-from src.intelligence.gemini_analyzer import lang_instruction, is_agent_model, _clean_json_text, _extract_interaction_text
+from src.intelligence.gemini_analyzer import (
+    AGENT_TIMEOUT_SECONDS,
+    STANDARD_FALLBACK_MODELS,
+    lang_instruction,
+    is_agent_model,
+    _clean_json_text,
+    _extract_interaction_text,
+)
 
 try:
     from google.genai import types
@@ -14,7 +21,7 @@ except ImportError:  # pragma: no cover
 
 MAX_KEYWORDS = 10
 MAX_EXCLUDES = 5
-FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+FALLBACK_MODELS = list(STANDARD_FALLBACK_MODELS)
 
 
 class Suggestion(BaseModel):
@@ -73,13 +80,8 @@ def suggest_keywords(analyzer, answers: dict, profile: Optional[dict], language:
                 response = analyzer.client.interactions.create(
                     agent=m,
                     input=prompt,
-                    response_mime_type="application/json",
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": KeywordAdvisorSchema.model_json_schema(),
-                    },
-                    generation_config={"temperature": 0.4},
+                    environment="remote",
+                    timeout=AGENT_TIMEOUT_SECONDS,
                 )
                 raw = _extract_interaction_text(response)
             else:

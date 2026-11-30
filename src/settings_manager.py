@@ -17,7 +17,13 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 AVAILABLE_SOURCES = ["dev.bg", "jobs.bg", "linkedin"]
-AVAILABLE_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
+AVAILABLE_MODELS = [
+    "antigravity-preview-latest",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
 DEV_BG_CATEGORIES = {
     "ml-ai-data": "ML / AI / Data",
     "python": "Python",
@@ -51,7 +57,7 @@ class SourceSettings(BaseModel):
 
 class AISettings(BaseModel):
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-3.5-flash"
+    gemini_model: str = "antigravity-preview-latest"
 
 
 class UserSettings(BaseModel):

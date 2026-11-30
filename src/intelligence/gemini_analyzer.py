@@ -44,6 +44,32 @@ def lang_instruction(language: str = "en") -> str:
     return LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["en"])
 
 
+DEFAULT_GEMINI_MODEL = "antigravity-preview-latest"
+PREFERRED_GEMINI_MODELS = [
+    "antigravity-preview-latest",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
+STANDARD_FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
+]
+AGENT_TIMEOUT_SECONDS = 90.0
+
+
+def normalize_model_name(model_name: Optional[str]) -> str:
+    raw = (model_name or DEFAULT_GEMINI_MODEL).strip()
+    if raw.lower() == "antigravity":
+        return DEFAULT_GEMINI_MODEL
+    if raw.startswith("models/"):
+        return raw.replace("models/", "")
+    return raw or DEFAULT_GEMINI_MODEL
+
+
 def is_agent_model(model_name: Optional[str]) -> bool:
     """Returns True if the model name is an agent model that requires Interactions API."""
     if not model_name:
@@ -54,7 +80,7 @@ def is_agent_model(model_name: Optional[str]) -> bool:
 
 def get_available_gemini_models(api_key: Optional[str] = None) -> List[str]:
     """Връща списък с реално достъпните модели за дадения Gemini API ключ."""
-    default_models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
+    default_models = list(PREFERRED_GEMINI_MODELS)
     if not api_key:
         return default_models
     try:
@@ -64,14 +90,13 @@ def get_available_gemini_models(api_key: Optional[str] = None) -> List[str]:
         for m in c.models.list():
             name = getattr(m, "name", "").replace("models/", "").strip()
             lower = name.lower()
-            if any(k in lower for k in ["flash", "pro", "antigravity"]) and not any(k in lower for k in ["tts", "image", "embedding", "live", "transcribe", "robotics"]):
+            if (
+                any(k in lower for k in ["flash", "pro", "antigravity"])
+                and not any(k in lower for k in ["2.5", "tts", "image", "embedding", "live", "transcribe", "robotics"])
+            ):
                 extracted.append(name)
-        
-        preferred_order = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
-        final_list = []
-        for pref in preferred_order:
-            if pref in extracted:
-                final_list.append(pref)
+
+        final_list = [pref for pref in PREFERRED_GEMINI_MODELS if pref in extracted]
         for m in sorted(extracted):
             if m not in final_list:
                 final_list.append(m)
@@ -150,20 +175,15 @@ class GeminiJobAnalyzer:
             sm = SettingsManager()
             if roadmap_progress is None:
                 roadmap_progress = sm.load().roadmap_progress
-            raw_model = (model_name or sm.load().ai.gemini_model or "gemini-2.5-flash").strip()
+            raw_model = (model_name or sm.load().ai.gemini_model or DEFAULT_GEMINI_MODEL).strip()
             self.profile = profile_data or load_profile()
             self.api_key = api_key or sm.get_api_key()
         else:
-            raw_model = (model_name or "gemini-2.5-flash").strip()
+            raw_model = (model_name or DEFAULT_GEMINI_MODEL).strip()
             self.profile = profile_data or {}
             self.api_key = api_key
         self.roadmap_progress = roadmap_progress or {}
-        if raw_model.lower() == "antigravity":
-            self.model_name = "antigravity-preview-latest"
-        elif raw_model.startswith("models/"):
-            self.model_name = raw_model.replace("models/", "")
-        else:
-            self.model_name = raw_model
+        self.model_name = normalize_model_name(raw_model)
         self.client = None
 
         if self.api_key and genai:
@@ -179,6 +199,16 @@ class GeminiJobAnalyzer:
     def is_agent_model(self, model_name: Optional[str] = None) -> bool:
         return is_agent_model(model_name if model_name is not None else self.model_name)
 
+    def _call_agent(self, prompt: str, agent_name: Optional[str] = None) -> str:
+        """Calls a Google managed agent (e.g. antigravity-preview-latest) via Interactions API."""
+        resp = self.client.interactions.create(
+            agent=agent_name or self.model_name,
+            input=prompt,
+            environment="remote",
+            timeout=AGENT_TIMEOUT_SECONDS,
+        )
+        return _extract_interaction_text(resp).strip()
+
     def test_connection(self) -> tuple:
         """Прави една минимална заявка. Връща (успех: bool, съобщение: str)."""
         if not self.api_key:
@@ -187,11 +217,7 @@ class GeminiJobAnalyzer:
             return False, "Клиентът не можа да се инициализира (провери ключа или библиотеката google-genai)."
         try:
             if self.is_agent_model():
-                resp = self.client.interactions.create(
-                    agent=self.model_name,
-                    input="Reply with: OK"
-                )
-                text = _extract_interaction_text(resp).strip()
+                text = self._call_agent("Reply with: OK")
             else:
                 resp = self.client.models.generate_content(model=self.model_name, contents="Reply with: OK")
                 text = (resp.text or "").strip()
@@ -258,9 +284,9 @@ class GeminiJobAnalyzer:
 
     def _standard_fallback_models(self) -> List[str]:
         candidates = (
-            ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+            list(STANDARD_FALLBACK_MODELS)
             if self.is_agent_model()
-            else [self.model_name, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"]
+            else [self.model_name, *STANDARD_FALLBACK_MODELS]
         )
         seen = set()
         return [m for m in candidates if m and not (m in seen or seen.add(m))]
@@ -309,19 +335,7 @@ class GeminiJobAnalyzer:
 
         if self.is_agent_model():
             try:
-                response = self.client.interactions.create(
-                    agent=self.model_name,
-                    input=prompt,
-                    response_mime_type="application/json",
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": JobMatchSchema.model_json_schema(),
-                    },
-                    generation_config={"temperature": 0.2},
-                )
-                if response:
-                    raw_text = _extract_interaction_text(response)
+                raw_text = self._call_agent(prompt) or None
             except Exception as e:
                 print(f"⚠️ Грешка при анализ с Interactions API ({e}). Пробвам стандартен Gemini модел...")
 
@@ -431,15 +445,7 @@ class GeminiJobAnalyzer:
         raw_text = None
         if self.is_agent_model():
             try:
-                response = self.client.interactions.create(
-                    agent=self.model_name,
-                    input=prompt,
-                    response_mime_type="application/json",
-                    response_format={"type": "text", "mime_type": "application/json"},
-                    generation_config={"temperature": 0.2},
-                )
-                if response:
-                    raw_text = _extract_interaction_text(response)
+                raw_text = self._call_agent(prompt) or None
             except Exception as e:
                 print(f"⚠️ Грешка при пакетен анализ с Interactions API ({e}). Пробвам стандартен Gemini модел...")
 
@@ -522,11 +528,7 @@ class GeminiJobAnalyzer:
         try:
             if self.is_agent_model():
                 try:
-                    response = self.client.interactions.create(
-                        agent=self.model_name,
-                        input=prompt,
-                    )
-                    text = _extract_interaction_text(response).strip()
+                    text = self._call_agent(prompt)
                     if text:
                         return text
                 except Exception as e:

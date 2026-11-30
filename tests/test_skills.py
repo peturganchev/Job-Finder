@@ -105,6 +105,8 @@ def test_agent_model_falls_back_to_standard_gemini_on_error():
 
     class FakeInteractions:
         def create(self, **kwargs):
+            assert kwargs.get("environment") == "remote"
+            assert "generation_config" not in kwargs
             calls.append(("interactions", kwargs.get("agent")))
             raise RuntimeError("interactions endpoint unavailable")
 
@@ -142,7 +144,7 @@ def test_agent_model_falls_back_to_standard_gemini_on_error():
     )
     assert calls == [
         ("interactions", "antigravity-preview-latest"),
-        ("generate_content", "gemini-2.5-flash"),
+        ("generate_content", "gemini-3.5-flash-lite"),
     ]
     assert out["j1"]["match_score"] == 88
     assert out["j1"]["matched_skills"] == ["SQL"]
@@ -152,10 +154,14 @@ def test_agent_model_falls_back_to_standard_gemini_on_error():
 
 def test_cover_letter_prompt_has_no_hardcoded_ai_stack_for_non_ai_profile():
     from types import SimpleNamespace
+    from src.intelligence.gemini_analyzer import PREFERRED_GEMINI_MODELS, STANDARD_FALLBACK_MODELS
+
+    assert PREFERRED_GEMINI_MODELS[0] == "antigravity-preview-latest"
+    assert not any("2.5" in m for m in PREFERRED_GEMINI_MODELS + STANDARD_FALLBACK_MODELS)
 
     a = GeminiJobAnalyzer(
         api_key="test-key",
-        model_name="gemini-2.5-flash",
+        model_name="gemini-3.8-flash",
         profile_data={
             "name": "Elena",
             "current_title": "Financial Data Analyst",
@@ -181,7 +187,7 @@ def test_cover_letter_prompt_has_no_hardcoded_ai_stack_for_non_ai_profile():
         language="en",
     )
     assert letter == "Dear Hiring Manager, ..."
-    assert captured["model"] == "gemini-2.5-flash"
+    assert captured["model"] == "gemini-3.8-flash"
     assert "LangChain" not in captured["contents"]
     assert "CrewAI" not in captured["contents"]
     assert "Agentic AI" not in captured["contents"]

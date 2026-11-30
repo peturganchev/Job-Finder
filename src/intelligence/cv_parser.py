@@ -14,9 +14,18 @@ class CVProfileSchema(BaseModel):
     languages: List[str] = Field(default=[], description="Говорими езици (напр. English, Bulgarian)")
 
 
-from src.intelligence.gemini_analyzer import lang_instruction, is_agent_model, _clean_json_text, _extract_interaction_text
+from src.intelligence.gemini_analyzer import (
+    DEFAULT_GEMINI_MODEL,
+    STANDARD_FALLBACK_MODELS,
+    lang_instruction,
+    is_agent_model,
+    normalize_model_name,
+    _clean_json_text,
+    _extract_interaction_text,
+)
 
 CV_REQUEST_TIMEOUT_MS = 25_000
+CV_AGENT_TIMEOUT_SECONDS = 50.0
 
 
 class CVAIExtractor:
@@ -24,7 +33,7 @@ class CVAIExtractor:
         self.api_key = api_key
         if not api_key:
             raise ValueError("Gemini API Key is required for CV Extraction.")
-        self.model_name = (model_name or "").strip() or "gemini-2.5-flash"
+        self.model_name = normalize_model_name(model_name or DEFAULT_GEMINI_MODEL)
         self.client = genai.Client(
             api_key=self.api_key,
             http_options=types.HttpOptions(timeout=CV_REQUEST_TIMEOUT_MS),
@@ -41,7 +50,7 @@ class CVAIExtractor:
 Текст от CV-то:
 {raw_text}
 """
-        candidate_models = [self.model_name, "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+        candidate_models = [self.model_name, *STANDARD_FALLBACK_MODELS]
         seen = set()
         models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
@@ -52,13 +61,8 @@ class CVAIExtractor:
                     response = self.client.interactions.create(
                         agent=m,
                         input=prompt,
-                        response_mime_type="application/json",
-                        response_format={
-                            "type": "text",
-                            "mime_type": "application/json",
-                            "schema": CVProfileSchema.model_json_schema(),
-                        },
-                        generation_config={"temperature": 0.1},
+                        environment="remote",
+                        timeout=CV_AGENT_TIMEOUT_SECONDS,
                     )
                     raw_text_out = _extract_interaction_text(response)
                 else:

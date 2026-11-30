@@ -72,7 +72,8 @@ def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
             print(f"⚠️ Error loading Supabase user_settings: {e}")
 
     raw_api_key = db_settings.get("gemini_api_key")
-    gemini_model = db_settings.get("gemini_model") or "gemini-2.5-flash"
+    from src.intelligence.gemini_analyzer import normalize_model_name
+    gemini_model = normalize_model_name(db_settings.get("gemini_model"))
     available_models = _cached_models(raw_api_key)
 
     blacklist_title = db_settings.get("blacklist_titles") or []
@@ -253,20 +254,23 @@ def verify_gemini_key(
 
     try:
         from google import genai
+        from src.intelligence.gemini_analyzer import PREFERRED_GEMINI_MODELS
         client = genai.Client(api_key=key)
         extracted = []
         # Calling models.list() triggers network auth check
         for m in client.models.list():
             name = getattr(m, "name", "").replace("models/", "").strip()
             lower = name.lower()
-            if any(k in lower for k in ["flash", "pro", "antigravity"]) and not any(k in lower for k in ["tts", "image", "embedding", "live", "transcribe", "robotics"]):
+            if (
+                any(k in lower for k in ["flash", "pro", "antigravity"])
+                and not any(k in lower for k in ["2.5", "tts", "image", "embedding", "live", "transcribe", "robotics"])
+            ):
                 extracted.append(name)
 
         if not extracted:
-            extracted = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
+            extracted = list(PREFERRED_GEMINI_MODELS)
 
-        preferred_order = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "antigravity-preview-latest"]
-        final_list = [p for p in preferred_order if p in extracted]
+        final_list = [p for p in PREFERRED_GEMINI_MODELS if p in extracted]
         for m in sorted(extracted):
             if m not in final_list:
                 final_list.append(m)

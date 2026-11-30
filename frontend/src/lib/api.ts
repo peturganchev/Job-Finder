@@ -441,10 +441,17 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
           activeSources = Object.keys(row.sources).filter((k) => row.sources[k]);
         }
 
+        const rawModel = (row.gemini_model || 'antigravity-preview-latest').trim();
         return {
           gemini_api_key_masked: row.gemini_api_key_masked || null,
-          gemini_model: row.gemini_model || 'gemini-2.5-flash',
-          available_models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'antigravity-preview-latest'],
+          gemini_model: rawModel === 'antigravity' ? 'antigravity-preview-latest' : rawModel,
+          available_models: [
+            'antigravity-preview-latest',
+            'gemini-3.8-flash',
+            'gemini-3.5-flash',
+            'gemini-3.5-flash-lite',
+            'gemini-flash-lite-latest',
+          ],
           blacklist_title: row.blacklist_titles || [],
           blacklist_companies: row.blacklist_companies || [],
           search_keywords: row.keywords || [],
@@ -481,8 +488,14 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
   // 3. Return sensible defaults immediately
   return {
     gemini_api_key_masked: null,
-    gemini_model: 'gemini-2.5-flash',
-    available_models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'antigravity-preview-latest'],
+    gemini_model: 'antigravity-preview-latest',
+    available_models: [
+      'antigravity-preview-latest',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
+    ],
     blacklist_title: [],
     blacklist_companies: [],
     search_keywords: [],

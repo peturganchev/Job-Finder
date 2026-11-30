@@ -291,7 +291,7 @@ def batch_categorize_jobs(jobs: List[Dict[str, Any]], gemini_api_key: Optional[s
             "Върни САМО валиден JSON масив от обекти с ключове 'index' и 'category'.\n\n"
             f"Обяви:\n{json.dumps(job_items, ensure_ascii=False)}"
         )
-        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        response = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", (response.text or "").strip())
         cat_results = json.loads(text)
         cat_map = {item["index"]: item["category"] for item in cat_results if "index" in item and "category" in item}
