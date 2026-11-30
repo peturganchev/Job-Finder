@@ -275,11 +275,28 @@ def _run_search_job(
     if "weworkremotely" in normalized_sources:
         scrapers.append(WeWorkRemotelyScraper(page))
 
+    from src.settings_manager import SettingsManager
+
+    effective_bl_titles = [
+        str(w).strip().lower()
+        for w in SettingsManager.effective_blacklist(
+            [str(w) for w in user_blacklist_titles if str(w).strip()],
+            keywords,
+        )
+        if str(w).strip()
+    ]
+    effective_bl_companies = [str(c).strip().lower() for c in user_blacklist_companies if str(c).strip()]
+
+    def _is_excluded(title: str, company: str = "") -> bool:
+        t_low = (title or "").lower()
+        c_low = (company or "").lower()
+        return any(w in t_low for w in effective_bl_titles) or any(c in c_low for c in effective_bl_companies)
+
     for scraper in scrapers:
-        if user_blacklist_titles:
-            scraper.blacklist_titles = [str(w).lower() for w in user_blacklist_titles]
-        if user_blacklist_companies:
-            scraper.blacklist_companies = [str(c).lower() for c in user_blacklist_companies]
+        # Always set _base_blacklist_titles too: set_search_context() recomputes blacklist_titles from it.
+        scraper._base_blacklist_titles = [str(w) for w in user_blacklist_titles if str(w).strip()]
+        scraper.blacklist_titles = list(effective_bl_titles)
+        scraper.blacklist_companies = list(effective_bl_companies)
         if db_settings.get("location"):
             scraper.location = db_settings["location"]
         if db_settings.get("remote_location"):
@@ -302,6 +319,8 @@ def _run_search_job(
             for job in bg_jobs:
                 if bg_added >= max_jobs:
                     break
+                if _is_excluded(job.title, job.company):
+                    continue
                 if repo.user_has_job(job.url):
                     bg_skipped += 1
                     continue

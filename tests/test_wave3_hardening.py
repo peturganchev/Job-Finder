@@ -140,3 +140,65 @@ def test_update_cover_letter_omits_updated_at():
     assert repo.update_cover_letter("job-456", "Dear Hiring Manager,") is True
     assert "updated_at" not in captured["payload"]
     assert captured["payload"]["cover_letter"] == "Dear Hiring Manager,"
+
+
+def test_search_enforces_user_blacklist_across_set_search_context_and_jobs_bg(monkeypatch):
+    from src.api.routers import search as search_router
+    from src.api.schemas import SearchRequest
+    from src.database.models import ApplicationStatus, Job, JobSource
+    from src.scrapers.base_scraper import BaseScraper
+
+    added_titles = []
+
+    class FakeRepo:
+        def search_jobs_bg(self, keywords, limit=25):
+            return [
+                Job(job_id="1", title="Senior QA Engineer", company="Acme", location="Sofia", url="https://www.jobs.bg/job/1", source=JobSource.JOBS_BG, status=ApplicationStatus.NEW),
+                Job(job_id="2", title="Junior QA Engineer", company="Acme", location="Sofia", url="https://www.jobs.bg/job/2", source=JobSource.JOBS_BG, status=ApplicationStatus.NEW),
+            ]
+
+        def user_has_job(self, url):
+            return False
+
+        def exists(self, url):
+            return True
+
+        def add_job(self, job):
+            added_titles.append(job.title)
+            return len(added_titles)
+
+        def update_ai_analysis(self, **kw):
+            return True
+
+    class FakeRemoteScraper(BaseScraper):
+        def __init__(self, page=None):
+            super().__init__(page, name="himalayas")
+
+        def search(self, keywords, max_jobs=25):
+            self.set_search_context(keywords)  # recomputes blacklist_titles from _base_blacklist_titles!
+            candidates = [
+                ("Senior Product Manager", "CorpA", "https://himalayas.app/1"),
+                ("Junior Product Manager", "CorpB", "https://himalayas.app/2"),
+            ]
+            return [
+                Job(job_id=u[-1], title=t, company=c, location="Remote", url=u, source=JobSource.HIMALAYAS, status=ApplicationStatus.NEW)
+                for t, c, u in candidates
+                if not self.is_blacklisted(t, c)
+            ]
+
+        def extract_job_details(self, job_url):
+            return {}
+
+    monkeypatch.setattr(search_router, "get_repository", lambda **kw: FakeRepo())
+    monkeypatch.setattr(search_router, "_load_user_settings", lambda uid, tok: {
+        "blacklist_titles": ["Senior"],
+        "blacklist_companies": [],
+        "keywords": ["QA"],
+    })
+    monkeypatch.setattr(search_router, "HimalayasScraper", FakeRemoteScraper)
+    monkeypatch.setattr(search_router, "get_supabase_client", lambda: None)
+
+    req = SearchRequest(keywords=["QA"], sources=["jobs_bg", "himalayas"], max_jobs=10)
+    search_router._run_search_job("t-bl-1", req, user_id="u1", access_token=None, language="en")
+
+    assert added_titles == ["Junior QA Engineer", "Junior Product Manager"]
