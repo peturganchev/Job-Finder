@@ -13,6 +13,7 @@ interface NavbarProps {
   onOpenAuth: () => void;
   onOpenWaitlist: () => void;
   onOpenAdmin: () => void;
+  onOpenPrivacy: () => void;
   apiHealthy: boolean;
   apiWaking?: boolean;
   onWakeBackend?: () => void;
@@ -26,6 +27,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAuth,
   onOpenWaitlist,
   onOpenAdmin,
+  onOpenPrivacy,
   apiHealthy,
   apiWaking = false,
   onWakeBackend,
@@ -169,6 +171,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
                 <button role="menuitem" type="button" lang={otherLang.id} className={menuItem} onClick={() => choose(() => setLang(otherLang.id))}>
                   {otherLang.label}
+                </button>
+                <button role="menuitem" type="button" className={menuItem} onClick={() => choose(onOpenPrivacy)}>
+                  {t('privacy')}
                 </button>
                 <div aria-hidden="true" className="my-1 h-px bg-line" />
                 <button role="menuitem" type="button" className={`${menuItem} text-muted`} onClick={() => choose(signOut)}>

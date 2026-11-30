@@ -15,6 +15,7 @@ import { ProfileView } from './components/ProfileView';
 import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
 import { RoadmapPortfolioView } from './components/RoadmapPortfolioView';
+import { PrivacyView } from './components/PrivacyView';
 import { apiFetchJobs, apiUpdateJobStatus, apiDeleteJob, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
 import type { Job, ApplicationStatus, MarketStats } from './types';
 
@@ -106,6 +107,37 @@ function AppContent() {
   const [authModalEmail, setAuthModalEmail] = useState<string>(initialInvite.email ? decodeURIComponent(initialInvite.email) : '');
   const [isWaitlistOpen, setIsWaitlistOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
+  const [isPrivacyRoute, setIsPrivacyRoute] = useState<boolean>(() =>
+    window.location.pathname.replace(/\/+$/, '') === '/privacy'
+  );
+
+  useEffect(() => {
+    const onPop = () => setIsPrivacyRoute(window.location.pathname.replace(/\/+$/, '') === '/privacy');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const openPrivacy = useCallback(() => {
+    if (window.location.pathname.replace(/\/+$/, '') !== '/privacy') {
+      window.history.pushState({}, '', '/privacy');
+    }
+    setIsPrivacyRoute(true);
+  }, []);
+
+  const closePrivacy = useCallback(() => {
+    if (window.location.pathname.replace(/\/+$/, '') === '/privacy') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsPrivacyRoute(false);
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (tab: string) => {
+      if (isPrivacyRoute) closePrivacy();
+      setCurrentTab(tab);
+    },
+    [isPrivacyRoute, closePrivacy]
+  );
 
   const handleOpenAuth = (mode: 'signin' | 'signup' = 'signin', email: string = '') => {
     setAuthModalMode(mode);
@@ -347,9 +379,9 @@ function AppContent() {
     applications: jobs.filter((j) => !['new', 'rejected', 'archived'].includes(j.status)).length,
   };
   // "Обяви" is a split pane that scrolls inside itself; every other screen scrolls the main area.
-  const lockedMain = Boolean(user) && activeTab === 'jobs';
+  const lockedMain = !isPrivacyRoute && Boolean(user) && activeTab === 'jobs';
 
-  if (authLoading) {
+  if (authLoading && !isPrivacyRoute) {
     return (
       <div className="h-dvh flex items-center justify-center bg-bg text-muted" role="status">
         {t('loading')}
@@ -360,11 +392,12 @@ function AppContent() {
   return (
     <div className="h-dvh flex flex-col bg-bg text-ink font-sans">
       <Navbar
-        currentTab={activeTab}
-        onSelectTab={setCurrentTab}
+        currentTab={isPrivacyRoute ? '' : activeTab}
+        onSelectTab={handleSelectTab}
         onOpenAuth={() => handleOpenAuth('signin')}
         onOpenWaitlist={() => setIsWaitlistOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenPrivacy={openPrivacy}
         apiHealthy={apiHealthy}
         apiWaking={apiWaking}
         onWakeBackend={handleWakeBackend}
@@ -377,7 +410,9 @@ function AppContent() {
           lockedMain ? 'overflow-hidden' : 'overflow-y-auto'
         }`}
       >
-        {!user ? (
+        {isPrivacyRoute ? (
+          <PrivacyView onBack={closePrivacy} />
+        ) : !user ? (
           <section className="max-w-xl mx-auto px-6 py-16 sm:py-24 flex flex-col gap-6">
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">
               {t('heroTitle')}
@@ -404,9 +439,11 @@ function AppContent() {
             <p className="text-sm text-muted">
               {t('inviteOnly')}{' '}
               <a
-                href="https://www.archevyn.dev/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openPrivacy();
+                }}
                 className="font-semibold text-ink underline underline-offset-[3px]"
               >
                 {t('privacy')}
@@ -481,7 +518,7 @@ function AppContent() {
         )}
       </main>
 
-      {user && <MobileNav currentTab={activeTab} onSelectTab={setCurrentTab} counts={counts} />}
+      {user && <MobileNav currentTab={isPrivacyRoute ? '' : activeTab} onSelectTab={handleSelectTab} counts={counts} />}
 
       <AuthModal
         isOpen={isAuthOpen}
