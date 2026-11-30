@@ -4,6 +4,8 @@ export interface Env {
   };
   BACKEND_API_URL?: string;
   PROXY_SECRET?: string;
+  INGEST_SECRET?: string;
+  ALLOWED_DIGEST_SENDERS?: string;
 }
 
 export default {
@@ -89,6 +91,51 @@ export default {
       });
     } catch (err) {
       console.warn('Keep-alive ping error:', err);
+    }
+  },
+
+  async email(message: any, env: Env): Promise<void> {
+    const backendUrl = env.BACKEND_API_URL;
+    const ingestSecret = env.INGEST_SECRET;
+    if (!backendUrl || !ingestSecret) {
+      console.error('Email ingest skipped: BACKEND_API_URL or INGEST_SECRET missing.');
+      return;
+    }
+
+    const from = String(message.from || '').toLowerCase();
+    const allowedRaw = env.ALLOWED_DIGEST_SENDERS || 'jobs@jobs.bg,peturganchev93@gmail.com';
+    const allowed = allowedRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (!allowed.some((addr) => from.includes(addr))) {
+      console.warn(`Email ingest rejected sender: ${from}`);
+      return;
+    }
+
+    const rawEml = await new Response(message.raw).text();
+    if (!rawEml || rawEml.length > 5 * 1024 * 1024) {
+      console.warn(`Email ingest skipped: invalid size (${rawEml.length})`);
+      return;
+    }
+
+    const cleanBase = backendUrl.endsWith('/') ? backendUrl.slice(0, -1) : backendUrl;
+    const endpoint = `${cleanBase}/api/jobs/inbound-email`;
+    const payload = JSON.stringify({ content: rawEml, format: 'eml' });
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      'X-Ingest-Secret': ingestSecret,
+    };
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(endpoint, { method: 'POST', headers: reqHeaders, body: payload });
+        if (res.ok) {
+          console.log(`Jobs.bg email digest ingested (HTTP ${res.status})`);
+          return;
+        }
+        console.warn(`Email ingest attempt ${attempt} failed: HTTP ${res.status}`);
+        if (![502, 503, 504].includes(res.status)) return;
+      } catch (err) {
+        console.warn(`Email ingest attempt ${attempt} error:`, err);
+      }
     }
   }
 };

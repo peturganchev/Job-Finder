@@ -319,7 +319,9 @@ def ingest_jobs_bg_email(
     """
     repo = get_repository()
     fmt = (request.format or "text").lower()
-    if fmt == "html" or "<html" in request.content.lower():
+    if fmt == "eml":
+        parsed_jobs = JobsBgEmailParser.parse_eml(request.content)
+    elif fmt == "html" or "<html" in request.content.lower():
         parsed_jobs = JobsBgEmailParser.parse_html(request.content)
     else:
         parsed_jobs = JobsBgEmailParser.parse_markdown_or_text(request.content)

@@ -2,11 +2,14 @@
 Email Digest Parser for Jobs.bg notifications.
 Parses structured HTML and text digests received via email subscription.
 """
+import email as email_lib
+from email import policy as email_policy
 import re
 import os
 import json
 from typing import List, Dict, Any, Optional
 from bs4 import BeautifulSoup
+from src.scrapers.dev_bg import safe_job_url
 
 
 class JobsBgEmailParser:
@@ -107,47 +110,136 @@ class JobsBgEmailParser:
         return jobs
 
     @staticmethod
+    def parse_eml(raw_eml: str) -> List[Dict[str, Any]]:
+        """Parses a raw RFC822 .eml message (from Cloudflare Email Worker or Gmail download)."""
+        # Use message_from_bytes so UTF-8 8bit MIME parts (e.g. Cyrillic) are decoded cleanly, not escaped.
+        msg = email_lib.message_from_bytes(raw_eml.encode("utf-8"), policy=email_policy.default)
+        html_part = ""
+        text_part = ""
+        if msg.is_multipart():
+            for part in msg.walk():
+                ct = part.get_content_type()
+                try:
+                    payload = part.get_content()
+                except Exception:
+                    raw_b = part.get_payload(decode=True)
+                    payload = raw_b.decode(part.get_content_charset() or "utf-8", errors="replace") if raw_b else ""
+                if not isinstance(payload, str):
+                    continue
+                if ct == "text/html" and not html_part:
+                    html_part = payload
+                elif ct == "text/plain" and not text_part:
+                    text_part = payload
+        else:
+            ct = msg.get_content_type()
+            try:
+                payload = msg.get_content()
+            except Exception:
+                raw_b = msg.get_payload(decode=True)
+                payload = raw_b.decode(msg.get_content_charset() or "utf-8", errors="replace") if raw_b else ""
+            if isinstance(payload, str):
+                if ct == "text/html":
+                    html_part = payload
+                else:
+                    text_part = payload
+
+        if html_part:
+            parsed = JobsBgEmailParser.parse_html(html_part)
+            if parsed:
+                return parsed
+        if text_part:
+            return JobsBgEmailParser.parse_markdown_or_text(text_part)
+        return []
+
+    @staticmethod
     def parse_html(html_content: str) -> List[Dict[str, Any]]:
         """
         Parses raw HTML email body from Jobs.bg.
+        Handles the 2-column <tr> layout (left <td>: date/title/meta/skills, right <td>: company).
         """
         soup = BeautifulSoup(html_content, "html.parser")
         jobs = []
 
-        # Find all links to job details
         job_links = soup.select("a[href*='jobs.bg/job/']")
         seen_urls = set()
 
         for a in job_links:
-            href = a.get("href", "")
-            if not href or href in seen_urls:
+            raw_href = (a.get("href") or "").strip().split("?")[0]
+            url = safe_job_url(raw_href, "https://www.jobs.bg/", "jobs.bg") if raw_href else None
+            if not url or url in seen_urls:
                 continue
-            seen_urls.add(href)
 
-            job_id_m = re.search(r'/job/(\d+)', href)
-            job_id = job_id_m.group(1) if job_id_m else ""
+            job_id_m = re.search(r"/job/(\d+)", url)
+            if not job_id_m:
+                continue
+            job_id = job_id_m.group(1)
+            seen_urls.add(url)
 
-            raw_title = a.get_text(strip=True)
-            # Remove date and stars prefix like 12.10.26★★★★★
-            title = re.sub(r'^\d{2}\.\d{2}\.\d{2}[\★\s,]*', '', raw_title).strip()
+            # Extract posted_date (DD.MM.YY) & clean title from inside the <a> tag
+            posted_date = None
+            inner_divs = a.find_all("div", recursive=False)
+            if len(inner_divs) >= 2:
+                date_txt = inner_divs[0].get_text(" ", strip=True)
+                dm = re.match(r"^(\d{2})\.(\d{2})\.(\d{2})$", date_txt)
+                if dm:
+                    posted_date = f"20{dm.group(3)}-{dm.group(2)}-{dm.group(1)}"
+                raw_title = inner_divs[1].get_text(" ", strip=True)
+            else:
+                raw_title = a.get_text(" ", strip=True)
+                dm = re.match(r"^(\d{2})\.(\d{2})\.(\d{2})\b", raw_title)
+                if dm:
+                    posted_date = f"20{dm.group(3)}-{dm.group(2)}-{dm.group(1)}"
+            title = re.sub(r"^\d{2}\.\d{2}\.\d{2}[\s★☆,\xa0]*", "", raw_title)
+            title = re.sub(r"^[★☆\s\xa0]+", "", title).strip()
 
-            # Locate surrounding row or table container
-            parent = a.find_parent("td") or a.find_parent("div") or a.parent
-            text_context = parent.get_text(" ", strip=True) if parent else ""
+            td = a.find_parent("td") or a.find_parent("div") or a.parent
+            tr = a.find_parent("tr")
 
-            # Extract company
-            comp_elem = parent.select_one("a[href*='jobs.bg/company/']") if parent else None
-            company = comp_elem.get_text(strip=True) if comp_elem else "Работодател от Jobs.bg"
+            # Sibling <div> elements inside left <td>: meta line + optional skills line
+            sibling_divs = [d for d in (td.find_all("div", recursive=False) if td else []) if not d.find("a")]
+            meta = sibling_divs[0].get_text(" ", strip=True).replace("\xa0", " ").strip() if sibling_divs else ""
+            skills_raw = sibling_divs[1].get_text(" ", strip=True).replace("\xa0", " ").strip() if len(sibling_divs) >= 2 else ""
+            skills = [s.strip() for s in skills_raw.split(";") if s.strip() and len(s.strip()) <= 50]
+
+            # Location & Remote/Hybrid from meta
+            meta_parts = [p.strip() for p in meta.split(";") if p.strip()]
+            first_loc = meta_parts[0] if meta_parts else "София"
+            is_remote = bool(re.search(r"Дистанционна работа|Fully Remote", meta, re.I))
+            is_hybrid = bool(re.search(r"Възможност за работа от вкъщи|Хибридно|Hybrid", meta, re.I))
+            if is_remote and "дистанцион" not in first_loc.lower():
+                location = f"{first_loc} / Remote"
+            elif is_remote:
+                location = "Remote"
+            elif is_hybrid:
+                location = f"{first_loc} / Хибридно"
+            else:
+                location = first_loc
+
+            # Salary from meta
+            salary = None
+            sal_m = re.search(r"Заплата\s+([^;]+)", meta)
+            if sal_m:
+                salary = re.sub(r"\s+", " ", sal_m.group(1)).strip()
+
+            # Company is in the sibling <td> inside the same <tr>
+            scope = tr or td
+            comp_elem = scope.select_one("a[href*='jobs.bg/company/']") if scope else None
+            company = comp_elem.get_text(" ", strip=True) if comp_elem else "Работодател от Jobs.bg"
+            company = re.sub(r"\s+", " ", company).strip() or "Работодател от Jobs.bg"
+
+            desc_parts = [p for p in [meta, f"Умения: {', '.join(skills)}" if skills else ""] if p]
+            description = "\n".join(desc_parts) if desc_parts else (td.get_text(" ", strip=True) if td else "")
 
             jobs.append({
                 "job_id": job_id,
-                "url": href,
+                "url": url,
                 "title": title or raw_title,
                 "company": company,
-                "location": "София",
-                "salary": None,
-                "description": text_context,
-                "skills": [],
+                "location": location,
+                "salary": salary,
+                "posted_date": posted_date,
+                "description": description,
+                "skills": skills,
                 "category": None,
                 "is_active": True,
             })
@@ -157,70 +249,57 @@ class JobsBgEmailParser:
 
 def batch_categorize_jobs(jobs: List[Dict[str, Any]], gemini_api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """
-    Uses dedicated Gemini API key to classify jobs into internal categories.
-    Batch processes up to 30 jobs in one call to minimize latency and token usage.
+    Classifies Jobs.bg positions deterministically (zero tokens, zero latency) using
+    classify_job_rule_based; optionally refines via Gemini only if GEMINI_JOBS_BG_API_KEY is set.
     """
-    api_key = gemini_api_key or os.getenv("GEMINI_JOBS_BG_API_KEY") or os.getenv("GEMINI_API_KEY")
-    if not api_key or not jobs:
+    if not jobs:
+        return jobs
+
+    for j in jobs:
+        if not j.get("category"):
+            j["category"] = classify_job_rule_based(
+                j.get("title", ""), j.get("description", ""), j.get("skills")
+            )
+
+    api_key = gemini_api_key or os.getenv("GEMINI_JOBS_BG_API_KEY")
+    if not api_key:
         return jobs
 
     try:
         from google import genai
-        client = genai.Client(api_key=api_key)
-        
-        # Prepare list for prompt
-        job_items = []
-        for idx, j in enumerate(jobs):
-            job_items.append({
-                "index": idx,
-                "title": j.get("title", ""),
-                "company": j.get("company", ""),
-                "skills": j.get("skills", [])
-            })
-            
+        from google.genai import types
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=20_000))
+        job_items = [
+            {"index": idx, "title": j.get("title", ""), "company": j.get("company", ""), "skills": j.get("skills", [])}
+            for idx, j in enumerate(jobs)
+        ]
         prompt = (
             "Класифицирай следните обяви за работа в Jobs.bg в една от следните точни категории:\n"
             "- IT - Software Development\n"
-            "- IT - AI / Machine Learning\n"
+            "- IT - AI & Machine Learning\n"
             "- IT - DevOps & Cloud\n"
-            "- IT - QA & Automation\n"
+            "- IT - QA & Testing\n"
             "- IT - System Administration & Support\n"
-            "- Business & Management\n"
             "- Finance & Accounting\n"
             "- Sales & Marketing\n"
-            "- Customer Support & Operations\n"
-            "- Engineering & Hardware\n"
+            "- Human Resources & Recruiting\n"
+            "- Management & Operations\n"
+            "- Logistics & Transport\n"
+            "- Engineering & Technical\n"
+            "- Customer Service & Hospitality\n"
             "- Other\n\n"
             "Върни САМО валиден JSON масив от обекти с ключове 'index' и 'category'.\n\n"
             f"Обяви:\n{json.dumps(job_items, ensure_ascii=False)}"
         )
-
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=prompt
-        )
-
-        text = response.text.strip()
-        # Clean markdown code fences if present
-        text = re.sub(r'^```json\s*', '', text)
-        text = re.sub(r'^```\s*', '', text)
-        text = re.sub(r'\s*```$', '', text)
-
+        response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", (response.text or "").strip())
         cat_results = json.loads(text)
         cat_map = {item["index"]: item["category"] for item in cat_results if "index" in item and "category" in item}
-
         for idx, j in enumerate(jobs):
             if idx in cat_map:
                 j["category"] = cat_map[idx]
-            else:
-                j["category"] = "IT - Software Development"
-
     except Exception as e:
-        print(f"⚠️ Грешка при AI категоризация на Jobs.bg обяви: {e}")
-        # Fallback default category
-        for j in jobs:
-            if not j.get("category"):
-                j["category"] = "IT - Software Development"
+        print(f"⚠️ Грешка при AI категоризация на Jobs.bg обяви (запазвам rule-based): {e}")
 
     return jobs
 
