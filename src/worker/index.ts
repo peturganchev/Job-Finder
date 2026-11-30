@@ -103,9 +103,11 @@ export default {
     }
 
     const from = String(message.from || '').toLowerCase();
-    const allowedRaw = env.ALLOWED_DIGEST_SENDERS || 'jobs@jobs.bg,peturganchev93@gmail.com';
+    // Strip Gmail +tag / +caf_= auto-forward suffixes before @ when matching allowed senders.
+    const normalizedFrom = from.replace(/\+[^@]+(?=@)/, '');
+    const allowedRaw = env.ALLOWED_DIGEST_SENDERS || 'jobs@jobs.bg,archevyn.dev@gmail.com,peturganchev93@gmail.com';
     const allowed = allowedRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    if (!allowed.some((addr) => from.includes(addr))) {
+    if (!allowed.some((addr) => from.includes(addr) || normalizedFrom.includes(addr))) {
       console.warn(`Email ingest rejected sender: ${from}`);
       return;
     }
@@ -127,11 +129,12 @@ export default {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const res = await fetch(endpoint, { method: 'POST', headers: reqHeaders, body: payload });
+        const bodyText = await res.text().catch(() => '');
         if (res.ok) {
-          console.log(`Jobs.bg email digest ingested (HTTP ${res.status})`);
+          console.log(`Jobs.bg email digest ingested (HTTP ${res.status}): ${bodyText.slice(0, 200)}`);
           return;
         }
-        console.warn(`Email ingest attempt ${attempt} failed: HTTP ${res.status}`);
+        console.warn(`Email ingest attempt ${attempt} failed: HTTP ${res.status} ${bodyText.slice(0, 200)}`);
         if (![502, 503, 504].includes(res.status)) return;
       } catch (err) {
         console.warn(`Email ingest attempt ${attempt} error:`, err);
