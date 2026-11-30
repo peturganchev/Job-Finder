@@ -103,9 +103,9 @@ export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
         <span className="truncate text-base font-bold tracking-tight">{job.title}</span>
         <span className="truncate text-sm text-muted">{companyLine(job)}</span>
       </span>
-      <span className="flex max-w-[40%] flex-none flex-col items-end gap-0.5 text-right">
-        {job.salary && <span className="truncate font-mono text-[13px] font-medium">{job.salary}</span>}
-        <span className="text-[13px] text-muted">{sourceAndTime(job, t, lang)}</span>
+      <span className="flex max-w-[40%] min-w-0 flex-none flex-col items-end gap-0.5 overflow-hidden text-right">
+        {job.salary && <span className="max-w-full truncate font-mono text-[13px] font-medium">{job.salary}</span>}
+        <span className="max-w-full truncate text-[13px] text-muted">{sourceAndTime(job, t, lang)}</span>
       </span>
     </button>
   );

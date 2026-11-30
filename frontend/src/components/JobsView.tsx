@@ -47,30 +47,36 @@ const isRemote = (j: Job) => {
   return REMOTE_WORDS.some((w) => text.includes(w));
 };
 
-// A job matches the keyword tags if any tag appears in its text (as the old list view did).
-const matchesTags = (j: Job, tags: string[]) => {
-  if (tags.length === 0) return true;
-  const text = [j.title, j.company, j.search_keyword, j.description, ...(j.matched_skills ?? []), ...(j.missing_skills ?? [])]
-    .join(' ')
-    .toLowerCase();
-  return tags.some((t) => text.includes(t.toLowerCase()));
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Match at word boundaries so "uber" does not match "Kubernetes" and "AI" does not match "email".
+const termMatches = (text: string, term: string): boolean => {
+  const clean = term.trim().toLowerCase();
+  if (!clean) return true;
+  const startsWord = /[\p{L}\p{N}_]/u.test(clean[0]);
+  const endsWord = /[\p{L}\p{N}_]/u.test(clean[clean.length - 1]);
+  const prefix = startsWord ? '(?<![\\p{L}\\p{N}_])' : '';
+  const suffix = endsWord && clean.length <= 3 ? '(?![\\p{L}\\p{N}_])' : '';
+  return new RegExp(`${prefix}${escapeRegex(clean)}${suffix}`, 'iu').test(text);
 };
 
-const matchesQuery = (j: Job, query: string) => {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const searchableText = (j: Job) =>
+  [j.title, j.company, j.location, j.search_keyword, j.description, ...(j.matched_skills ?? []), ...(j.missing_skills ?? [])]
+    .join(' ');
+
+// A job matches the keyword tags if any tag matches on a word boundary.
+const matchesTags = (j: Job, tags: string[]) => {
+  if (tags.length === 0) return true;
+  const text = searchableText(j);
+  return tags.some((t) => termMatches(text, t));
+};
+
+// Live prefix/word match for whatever the user is currently typing in the single search box.
+const matchesInput = (j: Job, query: string) => {
+  const terms = query.trim().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;
-  const text = [
-    j.title,
-    j.company,
-    j.location,
-    j.search_keyword,
-    j.description,
-    ...(j.matched_skills ?? []),
-    ...(j.missing_skills ?? []),
-  ]
-    .join(' ')
-    .toLowerCase();
-  return terms.every((term) => text.includes(term));
+  const text = searchableText(j);
+  return terms.every((term) => termMatches(text, term));
 };
 
 const loadTags = (): string[] => {
@@ -119,7 +125,6 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [statusLine, setStatusLine] = useState('');
   const timers = useRef<{ poll?: ReturnType<typeof setInterval>; failsafe?: ReturnType<typeof setTimeout> }>({});
 
-  const [existingQuery, setExistingQuery] = useState('');
   const [includeAllStages, setIncludeAllStages] = useState(false);
   const [onlyRemote, setOnlyRemote] = useState(false);
   const [onlySalary, setOnlySalary] = useState(false);
@@ -368,17 +373,17 @@ export const JobsView: React.FC<JobsViewProps> = ({
         (source === 'all' || j.source === source) &&
         (minScore === 0 || (j.match_score ?? 0) >= minScore) &&
         matchesTags(j, tags) &&
-        matchesQuery(j, existingQuery)
+        matchesInput(j, input)
     );
     return filtered.sort((a, b) =>
       sort === 'newest'
         ? jobTime(b) - jobTime(a)
         : (b.match_score ?? -1) - (a.match_score ?? -1)
     );
-  }, [pool, onlyRemote, onlySalary, source, minScore, sort, tags, existingQuery]);
+  }, [pool, onlyRemote, onlySalary, source, minScore, sort, tags, input]);
 
   // Back to the first page whenever the list definition changes
-  const listKey = `${onlyRemote}|${onlySalary}|${source}|${minScore}|${sort}|${tags.join(',')}|${existingQuery}|${includeAllStages}`;
+  const listKey = `${onlyRemote}|${onlySalary}|${source}|${minScore}|${sort}|${tags.join(',')}|${input}|${includeAllStages}`;
   const [prevListKey, setPrevListKey] = useState(listKey);
   if (prevListKey !== listKey) {
     setPrevListKey(listKey);
@@ -404,7 +409,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
     setOnlySalary(false);
     setSource('all');
     setMinScore(0);
-    setExistingQuery('');
+    setInput('');
     setIncludeAllStages(false);
     saveTags([]);
     setVisible(PAGE_SIZE);
@@ -422,7 +427,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
     source !== 'all' ||
     minScore > 0 ||
     tags.length > 0 ||
-    existingQuery.trim().length > 0 ||
+    input.trim().length > 0 ||
     includeAllStages;
 
   return (
@@ -455,6 +460,19 @@ export const JobsView: React.FC<JobsViewProps> = ({
             placeholder={t('addKeyword')}
             className="min-h-[32px] min-w-0 flex-[1_1_160px] bg-transparent placeholder:text-muted focus:outline-none"
           />
+          {(input || tags.length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setInput('');
+                saveTags([]);
+              }}
+              aria-label={t('clearSearch')}
+              className="flex h-8 w-8 flex-none items-center justify-center rounded text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -514,30 +532,6 @@ export const JobsView: React.FC<JobsViewProps> = ({
       />
 
       <div className="flex flex-none flex-wrap items-center gap-2">
-        <div className="flex min-h-[44px] flex-[1_1_220px] max-w-xs items-center gap-2 rounded border border-muted/70 bg-surface px-3 text-ink focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
-          <Search aria-hidden="true" className="h-4 w-4 flex-none text-muted" />
-          <label htmlFor="jobs-existing-search" className="sr-only">
-            {t('searchExisting')}
-          </label>
-          <input
-            id="jobs-existing-search"
-            type="text"
-            value={existingQuery}
-            onChange={(e) => setExistingQuery(e.target.value)}
-            placeholder={t('searchExisting')}
-            className="min-h-[32px] min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
-          />
-          {existingQuery && (
-            <button
-              type="button"
-              onClick={() => setExistingQuery('')}
-              aria-label={t('clearSearch')}
-              className="flex h-8 w-8 flex-none items-center justify-center rounded text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
-            >
-              <X aria-hidden="true" className="h-4 w-4" />
-            </button>
-          )}
-        </div>
         <button
           type="button"
           aria-pressed={includeAllStages}
