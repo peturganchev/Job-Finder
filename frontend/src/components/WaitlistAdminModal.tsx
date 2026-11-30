@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useT, useLang, localeOf } from '../i18n';
 import { waitlistAdminStrings } from '../i18n/strings/waitlistAdmin';
 import { apiGetWaitlistRequests, apiApproveWaitlist, apiRejectWaitlist, type WaitlistRequestItem } from '../lib/api';
+import { isSafeHttpUrl } from '../lib/url';
 
 interface WaitlistAdminModalProps {
   isOpen: boolean;
@@ -247,11 +248,11 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
                       {req.years_of_experience && (
                         <span>{t('experience')} <strong className="text-ink font-mono">{req.years_of_experience} {t('yearsShort')}</strong></span>
                       )}
-                      {req.linkedin_url && (
+                      {req.linkedin_url && isSafeHttpUrl(req.linkedin_url) && (
                         <a
-                          href={req.linkedin_url}
+                          href={req.linkedin_url.trim()}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="min-h-[44px] inline-flex items-center gap-1 text-ink underline underline-offset-2"
                         >
                           LinkedIn <ExternalLink className="w-3 h-3" />

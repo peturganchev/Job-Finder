@@ -6,5 +6,5 @@
     c.remove('theme-dark', 'theme-light');
     c.add('theme-' + t);
     document.documentElement.lang = localStorage.getItem('jf_lang') === 'bg' ? 'bg' : 'en';
-  } catch (e) {}
+  } catch {}
 })();

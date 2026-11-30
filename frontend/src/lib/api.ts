@@ -432,7 +432,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
           active_sources: activeSources,
           max_jobs_per_source: row.max_jobs_per_source || uiPrefs.max_jobs_per_source || 25,
           location: row.location || 'Bulgaria',
-          remote_location: row.remote_location || 'remote',
+          remote_location: row.remote_location || 'Europe',
           roadmap_progress: rp,
           ui_mode: row.ui_mode || uiPrefs.ui_mode || 'simple',
           theme: row.theme || uiPrefs.theme || 'dark',
@@ -470,7 +470,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
     active_sources: ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs', 'hackernews', 'himalayas', 'remoteok', 'weworkremotely'],
     max_jobs_per_source: 25,
     location: 'Bulgaria',
-    remote_location: 'remote',
+    remote_location: 'Europe',
     roadmap_progress: {},
     ui_mode: 'simple',
     theme: 'dark',
@@ -681,17 +681,23 @@ export interface WhitelistCheckResponse {
 /** Check if email is whitelisted for signup */
 export async function apiCheckWaitlist(email: string): Promise<WhitelistCheckResponse> {
   const url = `${API_BASE_URL}/api/waitlist/check/${encodeURIComponent(email)}`;
+  const failMsg =
+    getLang() === 'bg'
+      ? 'Неуспешна проверка на достъпа. Опитайте отново след малко.'
+      : 'Could not verify waitlist access. Please try again shortly.';
   try {
     const res = await fetchWithColdStartRetry(url, { headers: getHeaders() }, 4, 1500);
     if (res.status === 429) {
       return { allowed: false, status: 'rate_limited', message: apiText('rateLimited') };
     }
     if (!res.ok) {
-      return { allowed: true, status: 'approved', message: apiText('checkPassed') };
+      const err = await res.json().catch(() => ({}));
+      const detail = typeof err?.detail === 'string' && err.detail.trim() ? err.detail : failMsg;
+      return { allowed: false, status: 'error', message: detail };
     }
     return res.json();
   } catch {
-    return { allowed: true, status: 'approved', message: apiText('checkPassed') };
+    return { allowed: false, status: 'error', message: failMsg };
   }
 }
 

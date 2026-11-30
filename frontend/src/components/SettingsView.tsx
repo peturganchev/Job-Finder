@@ -14,22 +14,6 @@ interface SettingsViewProps {
   onSettingsSaved?: (sources: string[], maxJobs: number) => void;
 }
 
-const DEFAULT_BLACKLIST_TITLES = [
-  'Senior Director',
-  'VP of',
-  'Head of AI',
-  'Lead Architect',
-  'Principal Engineer',
-  'WordPress',
-  'PHP Developer',
-  'Frontend React',
-  'iOS Developer',
-  'Android Developer',
-  'Java Developer',
-  '.NET Developer',
-  'Manual QA',
-];
-
 export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode, onUIModeChange, onSettingsSaved }) => {
   const { session, isWaitlistAdmin } = useAuth();
   const { showSuccess, showError } = useToast();
@@ -92,7 +76,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   } | null>(null);
 
   // Blacklist state
-  const [blacklistTitles, setBlacklistTitles] = useState<string[]>(DEFAULT_BLACKLIST_TITLES);
+  const [blacklistTitles, setBlacklistTitles] = useState<string[]>([]);
   const [newTitle, setNewTitle] = useState<string>('');
 
   const [searchKeywords, setSearchKeywords] = useState<string[]>([]);
@@ -137,7 +121,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
         if (data.available_models && data.available_models.length > 0) {
           setAvailableModels(data.available_models);
         }
-        if (data.blacklist_title && data.blacklist_title.length > 0) {
+        if (Array.isArray(data.blacklist_title)) {
           setBlacklistTitles(data.blacklist_title);
         }
         if (data.search_keywords) setSearchKeywords(data.search_keywords);
@@ -669,21 +653,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       </section>
 
       <section className={card} aria-labelledby="st-bl-titles">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 id="st-bl-titles" className={sectionLabel}>{t('blTitles')}</h2>
-            <p className="text-sm text-muted mt-1">
-              {t('blTitlesBody')}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setBlacklistTitles(DEFAULT_BLACKLIST_TITLES)}
-            className="min-h-[44px] text-sm text-muted hover:text-ink underline self-start sm:self-auto"
-          >
-            {t('restoreDefault')}
-          </button>
+        <div>
+          <h2 id="st-bl-titles" className={sectionLabel}>{t('blTitles')}</h2>
+          <p className="text-sm text-muted mt-1">
+            {t('blTitlesBody')}
+          </p>
         </div>
 
         <div className={tagBox}>

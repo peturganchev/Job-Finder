@@ -173,7 +173,7 @@ function AppContent() {
       setApiWaking(false);
       showError(t('wakeDown'));
     }
-  }, [apiWaking, apiHealthy, showInfo, showError, loadJobs]);
+  }, [apiWaking, apiHealthy, showInfo, showError, loadJobs, t]);
 
   // Load market statistics (with deduplication support)
   const loadStats = useCallback(async (deduplicate: boolean = true) => {

@@ -25,7 +25,16 @@ interface JobsViewProps {
 }
 
 const TAGS_KEY = 'jf_simple_tags';
-const DEFAULT_SOURCES = ['dev_bg', 'jobs_bg', 'linkedin', 'euremotejobs'];
+const DEFAULT_SOURCES = [
+  'dev_bg',
+  'jobs_bg',
+  'linkedin',
+  'euremotejobs',
+  'hackernews',
+  'himalayas',
+  'remoteok',
+  'weworkremotely',
+];
 const PAGE_SIZE = 25;
 const REMOTE_WORDS = ['remote', '\u0434\u0438\u0441\u0442\u0430\u043d\u0446\u0438\u043e\u043d', 'wfh', '\u0432\u043a\u044a\u0449\u0438', '\u0445\u0438\u0431\u0440\u0438\u0434\u043d\u043e', 'hybrid'];
 
@@ -45,6 +54,23 @@ const matchesTags = (j: Job, tags: string[]) => {
     .join(' ')
     .toLowerCase();
   return tags.some((t) => text.includes(t.toLowerCase()));
+};
+
+const matchesQuery = (j: Job, query: string) => {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const text = [
+    j.title,
+    j.company,
+    j.location,
+    j.search_keyword,
+    j.description,
+    ...(j.matched_skills ?? []),
+    ...(j.missing_skills ?? []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return terms.every((term) => text.includes(term));
 };
 
 const loadTags = (): string[] => {
@@ -93,6 +119,8 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [statusLine, setStatusLine] = useState('');
   const timers = useRef<{ poll?: ReturnType<typeof setInterval>; failsafe?: ReturnType<typeof setTimeout> }>({});
 
+  const [existingQuery, setExistingQuery] = useState('');
+  const [includeAllStages, setIncludeAllStages] = useState(false);
   const [onlyRemote, setOnlyRemote] = useState(false);
   const [onlySalary, setOnlySalary] = useState(false);
   const [source, setSource] = useState('all');
@@ -325,30 +353,32 @@ export const JobsView: React.FC<JobsViewProps> = ({
   };
 
   const newJobs = useMemo(() => jobs.filter((j) => (j.status || 'new') === 'new'), [jobs]);
+  const pool = includeAllStages ? jobs : newJobs;
 
   const sources = useMemo(
-    () => Array.from(new Set(newJobs.map((j) => j.source).filter(Boolean))).sort(),
-    [newJobs]
+    () => Array.from(new Set(pool.map((j) => j.source).filter(Boolean))).sort(),
+    [pool]
   );
 
   const list = useMemo(() => {
-    const filtered = newJobs.filter(
+    const filtered = pool.filter(
       (j) =>
         (!onlyRemote || isRemote(j)) &&
         (!onlySalary || !!j.salary) &&
         (source === 'all' || j.source === source) &&
         (minScore === 0 || (j.match_score ?? 0) >= minScore) &&
-        matchesTags(j, tags)
+        matchesTags(j, tags) &&
+        matchesQuery(j, existingQuery)
     );
     return filtered.sort((a, b) =>
       sort === 'newest'
         ? jobTime(b) - jobTime(a)
         : (b.match_score ?? -1) - (a.match_score ?? -1)
     );
-  }, [newJobs, onlyRemote, onlySalary, source, minScore, sort, tags]);
+  }, [pool, onlyRemote, onlySalary, source, minScore, sort, tags, existingQuery]);
 
   // Back to the first page whenever the list definition changes
-  const listKey = `${onlyRemote}|${onlySalary}|${source}|${minScore}|${sort}|${tags.join(',')}`;
+  const listKey = `${onlyRemote}|${onlySalary}|${source}|${minScore}|${sort}|${tags.join(',')}|${existingQuery}|${includeAllStages}`;
   const [prevListKey, setPrevListKey] = useState(listKey);
   if (prevListKey !== listKey) {
     setPrevListKey(listKey);
@@ -374,6 +404,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
     setOnlySalary(false);
     setSource('all');
     setMinScore(0);
+    setExistingQuery('');
+    setIncludeAllStages(false);
+    saveTags([]);
     setVisible(PAGE_SIZE);
   };
 
@@ -383,7 +416,14 @@ export const JobsView: React.FC<JobsViewProps> = ({
     if (mobileDialog) backRef.current?.focus();
   }, [mobileDialog, picked?.id]);
 
-  const hasFilters = onlyRemote || onlySalary || source !== 'all' || minScore > 0 || tags.length > 0;
+  const hasFilters =
+    onlyRemote ||
+    onlySalary ||
+    source !== 'all' ||
+    minScore > 0 ||
+    tags.length > 0 ||
+    existingQuery.trim().length > 0 ||
+    includeAllStages;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 font-sans text-ink">
@@ -474,6 +514,38 @@ export const JobsView: React.FC<JobsViewProps> = ({
       />
 
       <div className="flex flex-none flex-wrap items-center gap-2">
+        <div className="flex min-h-[44px] flex-[1_1_220px] max-w-xs items-center gap-2 rounded border border-muted/70 bg-surface px-3 text-ink focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+          <Search aria-hidden="true" className="h-4 w-4 flex-none text-muted" />
+          <label htmlFor="jobs-existing-search" className="sr-only">
+            {t('searchExisting')}
+          </label>
+          <input
+            id="jobs-existing-search"
+            type="text"
+            value={existingQuery}
+            onChange={(e) => setExistingQuery(e.target.value)}
+            placeholder={t('searchExisting')}
+            className="min-h-[32px] min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
+          />
+          {existingQuery && (
+            <button
+              type="button"
+              onClick={() => setExistingQuery('')}
+              aria-label={t('clearSearch')}
+              className="flex h-8 w-8 flex-none items-center justify-center rounded text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-pressed={includeAllStages}
+          onClick={() => setIncludeAllStages((v) => !v)}
+          className={toggleClass(includeAllStages)}
+        >
+          {t('allStages')}
+        </button>
         <button type="button" aria-pressed={onlyRemote} onClick={() => setOnlyRemote((v) => !v)} className={toggleClass(onlyRemote)}>
           Remote
         </button>
@@ -502,7 +574,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
         >
           <div className="flex min-h-[52px] flex-none items-center justify-between gap-3 px-4">
             <h2 className="text-[15px] font-bold">
-              <span className="font-mono">{list.length}</span> {t('newJobs')}
+              <span className="font-mono">{list.length}</span> {includeAllStages ? t('allJobs') : t('newJobs')}
             </h2>
             <select
               aria-label={t('sortAria')}
@@ -531,9 +603,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
 
           {list.length === 0 && (
             <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 text-sm text-muted">
-              {loading && newJobs.length === 0 ? (
+              {loading && pool.length === 0 ? (
                 <span>{t('loadingJobs')}</span>
-              ) : hasFilters && newJobs.length > 0 ? (
+              ) : hasFilters && pool.length > 0 ? (
                 <>
                   <span>{t('noJobsFilters')}</span>
                   <button type="button" onClick={clearFilters} className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px]">

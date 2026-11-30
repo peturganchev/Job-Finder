@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, Minus } from 'lucide-react';
 import type { Job, ApplicationStatus } from '../types';
 import { apiGenerateCoverLetter } from '../lib/api';
+import { isSafeHttpUrl } from '../lib/url';
 import { localeOf, useLang, useT, type Lang } from '../i18n';
 import { jobsStrings } from '../i18n/strings/jobs';
 
@@ -197,15 +198,26 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <a
-          href={job.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent hover:opacity-90"
-        >
-          {t('openJob')}
-          <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-        </a>
+        {isSafeHttpUrl(job.url) ? (
+          <a
+            href={job.url.trim()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent hover:opacity-90"
+          >
+            {t('openJob')}
+            <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent opacity-50 cursor-not-allowed"
+          >
+            {t('openJob')}
+            <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
         {stage === 'new' && (
           <button type="button" onClick={() => onStatus('saved')} className={secondaryBtn}>
             {t('save')}
