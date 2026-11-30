@@ -12,6 +12,7 @@ from typing import List, Dict, Any
 from urllib.parse import quote
 from bs4 import BeautifulSoup
 from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.dev_bg import safe_job_url
 from src.database.models import Job, JobSource, ApplicationStatus
 
 
@@ -86,7 +87,8 @@ class LinkedInScraper(BaseScraper):
                         continue
 
                     link_elem = card.select_one("a.base-card__full-link, a[href*='/jobs/view/']")
-                    href = link_elem["href"].split("?")[0] if link_elem and link_elem.get("href") else ""
+                    raw_href = link_elem["href"].split("?")[0] if link_elem and link_elem.get("href") else ""
+                    href = safe_job_url(raw_href, "https://www.linkedin.com/", "linkedin.com") if raw_href else None
                     if not href or href in seen_urls:
                         continue
 
@@ -126,9 +128,12 @@ class LinkedInScraper(BaseScraper):
 
     def extract_job_details(self, job_url: str) -> dict:
         """Извлича пълния текст на обявата от публичната страница в LinkedIn."""
+        safe_url = safe_job_url(job_url, "https://www.linkedin.com/", "linkedin.com") if job_url and job_url.strip() else None
+        if not safe_url:
+            return {"description": "", "posted_date": None, "salary": None}
         try:
             time.sleep(random.uniform(0.8, 1.8))
-            response = self.client.get(job_url)
+            response = self.client.get(safe_url)
 
             if response.status_code != 200:
                 return {"description": "", "posted_date": None, "salary": None}

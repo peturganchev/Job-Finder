@@ -44,7 +44,12 @@ class HimalayasScraper(BaseScraper):
         self.client = httpx.Client(timeout=15.0, headers=headers)
 
     def _to_job(self, item: dict, kw: str) -> Optional[Job]:
-        url = safe_job_url(item.get("applicationLink") or item.get("guid") or "", "https://himalayas.app/", "himalayas.app")
+        app_link = (item.get("applicationLink") or "").strip()
+        guid = (item.get("guid") or "").strip()
+        url = (
+            (safe_job_url(app_link, "https://himalayas.app/", "himalayas.app") if app_link else None)
+            or (safe_job_url(guid, "https://himalayas.app/", "himalayas.app") if guid else None)
+        )
         title = (item.get("title") or "").strip()
         if not url or not title:
             return None

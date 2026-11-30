@@ -3,6 +3,8 @@ In-process sliding-window rate limits (single uvicorn worker on Render).
 Keyed by user id when authenticated, else by client IP. The Cloudflare Worker sets
 X-Client-IP; a caller hitting Render directly can forge it, so per-IP limits are best effort.
 """
+import hmac
+import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -20,7 +22,14 @@ _MAX_KEYS = 10_000
 
 def client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return request.headers.get("x-client-ip") or forwarded or (request.client.host if request.client else "unknown")
+    secret = os.getenv("PROXY_SECRET", "")
+    provided = request.headers.get("x-proxy-secret", "")
+    trust_client_ip = not secret or hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
+    if trust_client_ip:
+        client = request.headers.get("x-client-ip", "").strip()
+        if client:
+            return client
+    return forwarded or (request.client.host if request.client else "unknown")
 
 
 def _prune(now: float) -> None:

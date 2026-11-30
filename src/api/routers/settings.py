@@ -91,7 +91,7 @@ def get_settings(user: Dict[str, Any] = Depends(get_current_user_required)):
     normalized_sources = []
     for s in active_sources:
         norm = str(s).strip().replace(".", "_")
-        if norm != "himalayas" and norm not in normalized_sources:
+        if norm and norm not in normalized_sources:
             normalized_sources.append(norm)
 
     roadmap_progress = db_settings.get("roadmap_progress") or {}

@@ -124,7 +124,7 @@ class SupabaseRepository:
                 err_msg = str(e)
                 if "42501" in err_msg or "row-level security" in err_msg.lower():
                     print(f"⚠️ [RLS Политика] Базата данни блокира запис в 'user_jobs' за потребител {self.user_id}: {e}")
-                    print("💡 Решение: Изпълни в Supabase SQL Editor: ALTER TABLE public.user_jobs DISABLE ROW LEVEL SECURITY; или добави SUPABASE_SERVICE_ROLE_KEY в secrets.")
+                    print("💡 Решение: Провери RLS политиките за таблица 'user_jobs' или конфигурирай SUPABASE_SERVICE_ROLE_KEY в secrets.")
                 else:
                     print(f"⚠️ Грешка при запис в user_jobs: {e}")
 
@@ -184,7 +184,6 @@ class SupabaseRepository:
             "user_id": str(self.user_id),
             "job_id": str(job_id),
             "cover_letter": cover_letter,
-            "updated_at": datetime.now().isoformat()
         }
         try:
             res = self.client.table("user_jobs").upsert(payload, on_conflict="user_id,job_id").execute()

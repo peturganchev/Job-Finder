@@ -3,6 +3,7 @@ export interface Env {
     fetch: (request: Request) => Promise<Response>;
   };
   BACKEND_API_URL?: string;
+  PROXY_SECRET?: string;
 }
 
 export default {
@@ -23,7 +24,6 @@ export default {
             status: 503,
             headers: {
               "content-type": "application/json",
-              "Access-Control-Allow-Origin": "*",
             }
           }
         );
@@ -37,6 +37,9 @@ export default {
       // X-Client-IP lets the backend rate-limit per visitor; always overwritten so clients can't set it.
       const headers = new Headers(request.headers);
       headers.set('X-Client-IP', request.headers.get('CF-Connecting-IP') || '');
+      if (env.PROXY_SECRET) {
+        headers.set('X-Proxy-Secret', env.PROXY_SECRET);
+      }
       const forwardRequest = new Request(targetUrl.toString(), {
         method: request.method,
         headers,
@@ -46,10 +49,14 @@ export default {
 
       try {
         const response = await fetch(forwardRequest);
+        const respHeaders = new Headers(response.headers);
+        respHeaders.set('X-Content-Type-Options', 'nosniff');
+        respHeaders.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        respHeaders.set('Cache-Control', 'no-store');
         return new Response(response.body, {
           status: response.status,
           statusText: response.statusText,
-          headers: response.headers,
+          headers: respHeaders,
         });
       } catch (err: any) {
         console.error("Backend fetch failed:", err);

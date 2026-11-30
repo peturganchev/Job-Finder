@@ -101,6 +101,30 @@ def test_foreign_url_dropped(scraper):
     assert [j.job_id for j in scraper.search(["python"], 10)] == ["python-dev-2"]
 
 
+def test_external_application_link_falls_back_to_guid(scraper):
+    ats = make_job(
+        1,
+        applicationLink="https://boards.greenhouse.io/acme/jobs/12345",
+        guid="https://himalayas.app/companies/acme/jobs/python-dev-1",
+    )
+    empty_app = make_job(
+        2,
+        applicationLink="",
+        guid="https://himalayas.app/companies/acme/jobs/python-dev-2",
+    )
+    both_foreign = make_job(
+        3,
+        applicationLink="https://boards.greenhouse.io/acme/jobs/999",
+        guid="https://evil.com/jobs/999",
+    )
+    serve(scraper, pager({1: [ats, empty_app, both_foreign]}))
+    jobs = scraper.search(["python"], 10)
+    assert [j.url for j in jobs] == [
+        "https://himalayas.app/companies/acme/jobs/python-dev-1",
+        "https://himalayas.app/companies/acme/jobs/python-dev-2",
+    ]
+
+
 def test_http_error_continues(scraper):
     def handler(request):
         if request.url.params["q"] == "bad":

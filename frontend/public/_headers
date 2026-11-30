@@ -1,8 +1,8 @@
-# CSP is observe-only (Report-Only) until the browser console shows no violations; then rename it to Content-Security-Policy.
+# Enforced security headers and CSP for static SPA assets.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://pjhbqqysbytnkgrhwikv.supabase.co wss://pjhbqqysbytnkgrhwikv.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://pjhbqqysbytnkgrhwikv.supabase.co wss://pjhbqqysbytnkgrhwikv.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
