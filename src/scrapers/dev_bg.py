@@ -32,6 +32,46 @@ def safe_job_url(href: str, base: str, host: str) -> Optional[str]:
     return parsed._replace(scheme="https").geturl()
 
 
+_GENERIC_ROLE_WORDS = {
+    "engineer", "developer", "specialist", "manager", "analyst", "lead", "leader",
+    "architect", "consultant", "coordinator", "administrator", "admin", "officer",
+    "intern", "trainee", "junior", "mid", "middle", "senior", "staff", "principal",
+    "head", "director", "expert", "associate", "assistant", "automation", "solutions",
+    "solution", "systems", "system", "software", "technical", "tech", "support",
+    "operations", "ops", "team", "remote", "hybrid", "full", "stack", "fullstack",
+}
+
+
+def _word_present(word: str, text: str) -> bool:
+    w = word.strip().lower()
+    if not w:
+        return True
+    if len(w) <= 3 or re.fullmatch(r"[a-z0-9]+", w):
+        return re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text) is not None
+    return w in text
+
+
+def _matches_devbg_keyword(kw: str, title: str, tags_text: str = "") -> bool:
+    """
+    Filters noisy WordPress OR-search results on dev.bg.
+    For multi-word queries like 'AI Automation' or 'Agentic AI Engineer', requires
+    at least one specific (non-generic) term so 'PLC Automation Engineer' is rejected.
+    """
+    clean = (kw or "").strip().lower()
+    if not clean:
+        return True
+    hay = f"{title} {tags_text}".lower()
+    if _word_present(clean, hay):
+        return True
+    tokens = [t for t in re.split(r"[\s,/&+-]+", clean) if t]
+    if len(tokens) <= 1:
+        return _word_present(clean, hay)
+    specific = [t for t in tokens if t not in _GENERIC_ROLE_WORDS]
+    if specific:
+        return any(_word_present(t, hay) for t in specific)
+    return all(_word_present(t, hay) for t in tokens)
+
+
 class DevBgScraper(BaseScraper):
     def __init__(self, page=None):
         super().__init__(page, name="dev.bg")
@@ -52,12 +92,12 @@ class DevBgScraper(BaseScraper):
         category_urls = []
         for kw in keywords:
             encoded = quote_plus(kw)
-            category_urls.append((f"https://dev.bg/?s={encoded}&post_type=job_listing", kw))
+            category_urls.append((f"https://dev.bg/?s={encoded}&post_type=job_listing", kw, True))
 
         for cat in self.dev_bg_categories:
-            category_urls.append((f"https://dev.bg/company/jobs/{cat}/", cat))
+            category_urls.append((f"https://dev.bg/company/jobs/{cat}/", cat, False))
 
-        for target_url, kw in category_urls:
+        for target_url, kw, is_kw_search in category_urls:
             if len(found_jobs) >= max_jobs:
                 break
 
@@ -81,8 +121,6 @@ class DevBgScraper(BaseScraper):
                         break
 
                     link_elem = card.select_one("a[href*='/company/jobads/'], a[href*='/jobads/']")
-                    if not link_elem:
-                        link_elem = card.find("a", href=True)
                     if not link_elem or not link_elem.get("href"):
                         continue
 
@@ -95,6 +133,14 @@ class DevBgScraper(BaseScraper):
 
                     if not title or len(title) < 3:
                         continue
+
+                    if is_kw_search:
+                        tech_tags = " ".join(
+                            (img.get("alt") or img.get("title") or "")
+                            for img in card.select(".tech-stack-item img, .component-square-badge img")
+                        )
+                        if not _matches_devbg_keyword(kw, title, tech_tags):
+                            continue
 
                     company_elem = card.select_one("span.company-name, .company-name, a.company-link")
                     company = company_elem.get_text(strip=True) if company_elem else "Неизвестна"
@@ -160,11 +206,11 @@ class DevBgScraper(BaseScraper):
                 html = resp.text
 
             soup = BeautifulSoup(html, "html.parser")
-            # Remove related job cards to avoid leaking salaries from other recommendations
-            for rj in soup.select(".related-job, [class*='related-job'], .component-job-card"):
-                rj.decompose()
+            # Remove related job cards and report-problem forms/modals so UI chrome never leaks into description/salary
+            for junk in soup.select(".related-job, [class*='related-job'], .component-job-card, form, [class*='report-problem'], .modal"):
+                junk.decompose()
 
-            desc_elem = soup.select_one("div.container-single-job .box, div.box, div.job-description, article")
+            desc_elem = soup.select_one("div.job_description, .job_description, div.job-description, div.single-job-description")
             description = desc_elem.get_text(separator="\n", strip=True) if desc_elem else ""
 
             date_elem = soup.select_one("time, span.posted-date, span.date")
