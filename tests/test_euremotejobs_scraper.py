@@ -33,11 +33,11 @@ SEARCH_HTML_FIXTURE = """
 DETAIL_HTML_FIXTURE = """
 <html><head>
   <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"JobPosting","title":"BI Payment & Fraud Analyst","hiringOrganization":{"@type":"Organization","name":"Patrianna"}}
+    {"@context":"https://schema.org","@type":"JobPosting","title":"BI Payment & Fraud Analyst","hiringOrganization":{"@type":"Organization","name":"Patrianna"},"baseSalary":{"@type":"MonetaryAmount","currency":"EUR","value":{"@type":"QuantitativeValue","unitText":"YEAR","minValue":41300,"maxValue":52250}}}
   </script>
 </head><body>
   <aside><div class="job_listing-company">Wrong Sidebar Company</div></aside>
-  <div class="job_listing-description">About Patrianna. Strong SQL and BI skills.</div>
+  <div class="job_listing-description">About Patrianna. Strong SQL and BI skills. £1,000 learning budget each year.</div>
 </body></html>
 """
 
@@ -85,5 +85,27 @@ def test_extract_job_details_uses_json_ld_company_not_sidebar():
     )
     details = scraper.extract_job_details("https://euremotejobs.com/job/bi-payment-fraud-analyst/")
     assert details["company"] == "Patrianna"
+    assert details["salary"] == "EUR 41,300 - 52,250 / year"
     assert "Strong SQL" in details["description"]
     assert "expired" not in details
+
+
+def test_extract_job_details_salary_text_fallback_ignores_perks_and_funding():
+    html = """
+    <html><body>
+      <div class="job_listing-description">
+        We raised a $250M Series C. You get £1,000 learning budget each year.
+        Salary range: €65,000 - €85,000 per year.
+      </div>
+    </body></html>
+    """
+    scraper = EURemoteJobsScraper()
+    scraper.client = SimpleNamespace(
+        get=lambda url: SimpleNamespace(
+            status_code=200,
+            text=html,
+            url="https://euremotejobs.com/job/data-analyst/",
+        )
+    )
+    details = scraper.extract_job_details("https://euremotejobs.com/job/data-analyst/")
+    assert details["salary"] == "€65,000 - 85,000 / year"

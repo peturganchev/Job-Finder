@@ -7,7 +7,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.database.models import ApplicationStatus, Job, JobSource
-from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.base_scraper import BaseScraper, extract_salary_from_text
 from src.scrapers.dev_bg import safe_job_url
 
 FEEDS = [
@@ -111,7 +111,7 @@ class WeWorkRemotelyScraper(BaseScraper):
                     location="Remote · " + (it["region"] or "Worldwide"),
                     url=url,
                     description=it["description"],
-                    salary=None,
+                    salary=extract_salary_from_text(it["description"]),
                     posted_date=posted,
                     source=JobSource.WEWORKREMOTELY,
                     status=ApplicationStatus.NEW,

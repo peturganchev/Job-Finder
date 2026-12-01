@@ -4,7 +4,7 @@ from typing import List
 from urllib.parse import quote, urlparse
 from bs4 import BeautifulSoup
 from src.scrapers.dev_bg import safe_job_url
-from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.base_scraper import BaseScraper, extract_salary_from_text, format_jsonld_salary
 from src.database.models import Job, JobSource, ApplicationStatus
 
 
@@ -118,7 +118,7 @@ class EURemoteJobsScraper(BaseScraper):
 
             details: dict = {"description": description}
 
-            # Extract authoritative company name from JobPosting JSON-LD (avoids sidebar/related job widgets)
+            # Extract authoritative company & salary from JobPosting JSON-LD (avoids sidebar/related job widgets)
             for script in soup.find_all("script", type="application/ld+json"):
                 raw = script.string or script.get_text() or ""
                 if "JobPosting" not in raw:
@@ -133,9 +133,17 @@ class EURemoteJobsScraper(BaseScraper):
                         org = node.get("hiringOrganization")
                         if isinstance(org, dict) and org.get("name"):
                             details["company"] = str(org["name"]).strip()
+                        sal = format_jsonld_salary(node.get("baseSalary"))
+                        if sal:
+                            details["salary"] = sal
                         break
-                if "company" in details:
+                if "company" in details or "salary" in details:
                     break
+
+            if "salary" not in details:
+                sal_text = extract_salary_from_text(description)
+                if sal_text:
+                    details["salary"] = sal_text
 
             return details
         except Exception:

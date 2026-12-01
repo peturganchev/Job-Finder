@@ -87,3 +87,16 @@ def test_dedupe_across_feeds_and_max_jobs(monkeypatch):
     assert len(s.search(["python", "dev"])) == 2
     s = make(monkeypatch, feeds(p=(200, rss(a, b))))
     assert len(s.search(["python"], max_jobs=1)) == 1
+
+
+def test_salary_extraction_and_false_positive_guards(monkeypatch):
+    body = rss(
+        item("A: Python Dev", "Europe", "Back-End", "Base salary of $130,000 to $150,000.", "a"),
+        item("B: Python Consultant", "Worldwide", "Back-End", "Compensation $150 per hour.", "b"),
+        item("C: Python AI", "Europe", "Back-End", "We raised a $250M Series C and earned over $108 million.", "c"),
+    )
+    s = make(monkeypatch, feeds(p=(200, body)))
+    by = {j.job_id: j for j in s.search(["python"])}
+    assert by["a"].salary == "$130,000 - 150,000"
+    assert by["b"].salary == "$150 / hour"
+    assert by["c"].salary is None
