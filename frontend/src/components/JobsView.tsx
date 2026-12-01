@@ -24,7 +24,8 @@ interface JobsViewProps {
   onDelete?: (jobId: string | number) => void;
 }
 
-const TAGS_KEY = 'jf_simple_tags';
+const TAGS_PREFIX = 'jf_simple_tags';
+const tagsKey = (uid?: string) => `${TAGS_PREFIX}:${uid || 'anon'}`;
 const DEFAULT_SOURCES = [
   'dev_bg',
   'jobs_bg',
@@ -79,9 +80,9 @@ const matchesInput = (j: Job, query: string) => {
   return terms.every((term) => termMatches(text, term));
 };
 
-const loadTags = (): string[] => {
+const loadTags = (uid?: string): string[] => {
   try {
-    const saved = localStorage.getItem(TAGS_KEY);
+    const saved = localStorage.getItem(tagsKey(uid));
     return saved ? JSON.parse(saved) : [];
   } catch {
     return [];
@@ -115,7 +116,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [helperOpen, setHelperOpen] = useState(false);
   const [profile, setProfile] = useState<{ current_title?: string; current_skills?: string[] }>({});
 
-  const [tags, setTags] = useState<string[]>(loadTags);
+  const [tags, setTags] = useState<string[]>(() => loadTags(user?.id));
   const [input, setInput] = useState('');
 
   const [clearOld, setClearOld] = useState(false);
@@ -172,7 +173,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const saveTags = (next: string[]) => {
     setTags(next);
     try {
-      localStorage.setItem(TAGS_KEY, JSON.stringify(next));
+      localStorage.setItem(tagsKey(user?.id), JSON.stringify(next));
     } catch {
       /* storage unavailable */
     }

@@ -50,6 +50,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    // Clear non-user-scoped session caches so switching accounts never leaks state
+    const sessionCacheKeys = [
+      'jf_simple_tags',
+      'jf_active_sources',
+      'jf_max_jobs_per_source',
+      'jf_ui_mode',
+      'jobfinder_active_tab',
+      'jobfinder_roadmap_progress_v1',
+    ];
+    try {
+      sessionCacheKeys.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* storage unavailable */
+    }
     await supabase.auth.signOut();
   };
 

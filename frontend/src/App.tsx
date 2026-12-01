@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -147,6 +147,7 @@ function AppContent() {
 
   // Job shown in the detail pane of "Обяви" (also opened from "Кандидатури")
   const [selectedJobId, setSelectedJobId] = useState<string | number | null>(null);
+  const [returnTab, setReturnTab] = useState<string | null>(null);
 
   // Jobs data (always loaded fresh from the API for the signed-in user)
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -303,9 +304,11 @@ function AppContent() {
   const [prevAuthUserId, setPrevAuthUserId] = useState<string | null>(currentUserId);
   if (prevAuthUserId !== currentUserId) {
     setPrevAuthUserId(currentUserId);
+    setJobs([]);
+    setMarketStats(null);
+    setSelectedJobId(null);
+    setReturnTab(null);
     if (!currentUserId) {
-      setJobs([]);
-      setMarketStats(null);
       setLoadingJobs(false);
       setLoadingStats(false);
     }
@@ -372,7 +375,6 @@ function AppContent() {
   };
 
   // Where "Назад" in the job detail should go (it can be opened from Кандидатури)
-  const [returnTab, setReturnTab] = useState<string | null>(null);
 
   const counts = {
     jobs: jobs.filter((j) => j.status === 'new').length,
@@ -451,7 +453,7 @@ function AppContent() {
             </p>
           </section>
         ) : (
-          <>
+          <Fragment key={currentUserId ?? 'anon'}>
             {activeTab === 'jobs' && (
               <div className="h-full max-w-[1360px] mx-auto px-4 sm:px-6 py-4 sm:py-6">
               <JobsView
@@ -514,7 +516,7 @@ function AppContent() {
               />
               </div>
             )}
-          </>
+          </Fragment>
         )}
       </main>
 
