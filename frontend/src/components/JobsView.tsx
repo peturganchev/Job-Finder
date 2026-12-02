@@ -90,12 +90,12 @@ const loadTags = (uid?: string): string[] => {
 };
 
 const toggleClass = (on: boolean) =>
-  `min-h-[44px] rounded border px-3.5 text-[15px] font-semibold ${
-    on ? 'border-ink bg-ink text-surface' : 'border-muted/70 bg-surface hover:bg-subtle'
+  `min-h-[40px] rounded-lg border px-3 text-sm font-semibold ui-interactive ${
+    on ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-ink hover:bg-subtle'
   }`;
 
 const selectClass =
-  'min-h-[44px] rounded border border-muted/70 bg-surface px-3.5 text-[15px] font-semibold text-ink hover:bg-subtle';
+  'min-h-[40px] rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-subtle ui-interactive';
 
 export const JobsView: React.FC<JobsViewProps> = ({
   jobs,
@@ -432,20 +432,20 @@ export const JobsView: React.FC<JobsViewProps> = ({
     includeAllStages;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 font-sans text-ink">
-      <div className="flex flex-none flex-wrap items-center gap-3">
-        <div className="flex min-h-[48px] flex-[1_1_420px] flex-wrap items-center gap-2 rounded-lg border border-muted/70 bg-surface px-3.5 py-1.5 focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
-          <Search aria-hidden="true" className="h-[18px] w-[18px] flex-none text-muted" />
+    <div className="flex h-full min-h-0 flex-col gap-3 font-sans text-ink">
+      <div className="flex flex-none flex-wrap items-center gap-2.5">
+        <div className="flex min-h-[46px] flex-[1_1_380px] flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 transition-colors duration-200 ease-weighted focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+          <Search aria-hidden="true" className="h-4 w-4 flex-none text-muted" />
           {tags.map((tag, i) => (
-            <span key={tag} className="flex items-center gap-0.5 rounded bg-subtle pl-2.5 text-[15px] font-semibold">
+            <span key={tag} className="flex items-center gap-0.5 rounded-md bg-subtle pl-2.5 text-sm font-semibold">
               {tag}
               <button
                 type="button"
                 onClick={() => saveTags(tags.filter((_, k) => k !== i))}
                 aria-label={t('removeTag', { tag })}
-                className="flex h-8 w-8 items-center justify-center rounded text-muted hover:text-ink"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-ink ui-interactive"
               >
-                <X aria-hidden="true" className="h-4 w-4" />
+                <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
             </span>
           ))}
@@ -459,7 +459,7 @@ export const JobsView: React.FC<JobsViewProps> = ({
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             placeholder={t('addKeyword')}
-            className="min-h-[32px] min-w-0 flex-[1_1_160px] bg-transparent placeholder:text-muted focus:outline-none"
+            className="min-h-[30px] min-w-0 flex-[1_1_160px] bg-transparent text-sm placeholder:text-muted focus:outline-none"
           />
           {(input || tags.length > 0) && (
             <button
@@ -469,59 +469,54 @@ export const JobsView: React.FC<JobsViewProps> = ({
                 saveTags([]);
               }}
               aria-label={t('clearSearch')}
-              className="flex h-8 w-8 flex-none items-center justify-center rounded text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+              className="flex h-7 w-7 flex-none items-center justify-center rounded-md text-muted hover:text-ink ui-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
             >
-              <X aria-hidden="true" className="h-4 w-4" />
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
         <button
           type="button"
-          onClick={loadFromSettings}
-          disabled={loadingSaved}
-          className="min-h-[44px] flex-none px-1 text-sm font-semibold text-ink underline underline-offset-[3px] disabled:opacity-70"
-        >
-          {t('loadFromSettings')}
-        </button>
-        <button
-          type="button"
           onClick={startScan}
           disabled={scanning}
-          className="min-h-[48px] rounded-lg bg-ink px-5 font-bold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
+          className="min-h-[46px] rounded-lg bg-accent px-5 text-sm font-semibold tabular-nums text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70 ui-interactive"
         >
           {scanning ? t('scanning', { n: progress }) : t('scanButton')}
         </button>
         <button
           type="button"
           onClick={openHelper}
-          className="min-h-[48px] rounded-lg border border-muted/70 bg-surface px-5 font-bold text-ink hover:bg-subtle"
+          className="min-h-[46px] rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle ui-interactive"
         >
           {t('aiHelp')}
         </button>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold text-ink">
-          <input
-            type="checkbox"
-            checked={clearOld}
-            onChange={(e) => setClearOld(e.target.checked)}
-            className="h-5 w-5 accent-accent"
-          />
-          {t('clearOld')}
-        </label>
       </div>
 
-      {statusLine && (
-        <p role="status" className="flex flex-none items-center gap-3 text-sm text-muted">
-          <span className="truncate">{statusLine}</span>
-          {tags.length === 0 && !scanning && (
-            <button
-              type="button"
-              onClick={openHelper}
-              className="min-h-[44px] flex-none font-semibold text-ink underline underline-offset-[3px]"
-            >
-              {t('aiHelp')}
-            </button>
+      {(statusLine || scanning) && (
+        <div role="status" className="flex flex-none flex-col gap-1.5">
+          {statusLine && (
+            <div className="flex items-center gap-3 text-xs text-muted">
+              <span className="truncate">{statusLine}</span>
+              {tags.length === 0 && !scanning && (
+                <button
+                  type="button"
+                  onClick={openHelper}
+                  className="min-h-[32px] flex-none font-semibold text-ink underline underline-offset-[3px] ui-interactive"
+                >
+                  {t('aiHelp')}
+                </button>
+              )}
+            </div>
           )}
-        </p>
+          {scanning && (
+            <div className="h-1 w-full overflow-hidden rounded-full bg-subtle">
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-300 ease-weighted"
+                style={{ width: `${Math.min(100, Math.max(4, progress))}%` }}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       <AiKeywordHelper
@@ -560,72 +555,110 @@ export const JobsView: React.FC<JobsViewProps> = ({
           <option value={80}>{t('matchMin', { n: 80 })}</option>
           <option value={60}>{t('matchMin', { n: 60 })}</option>
         </select>
+
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={loadFromSettings}
+            disabled={loadingSaved}
+            className="min-h-[40px] flex-none px-1 text-xs font-semibold text-muted underline underline-offset-[3px] hover:text-ink disabled:opacity-70 ui-interactive"
+          >
+            {t('loadFromSettings')}
+          </button>
+          <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-semibold text-muted hover:text-ink">
+            <input
+              type="checkbox"
+              checked={clearOld}
+              onChange={(e) => setClearOld(e.target.checked)}
+              className="h-4 w-4 accent-accent"
+            />
+            {t('clearOld')}
+          </label>
+        </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-6">
+      <div className="flex min-h-0 flex-1 gap-5">
         <section
           aria-label={t('jobList')}
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-line bg-surface lg:flex-[1_1_0%]"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto rounded-xl border border-line bg-surface lg:flex-[1_1_0%]"
         >
-          <div className="flex min-h-[52px] flex-none items-center justify-between gap-3 px-4">
-            <h2 className="text-[15px] font-bold">
-              <span className="font-mono">{list.length}</span> {includeAllStages ? t('allJobs') : t('newJobs')}
+          <div className="flex min-h-[48px] flex-none items-center justify-between gap-3 px-4">
+            <h2 className="text-sm font-bold">
+              <span className="font-mono tabular-nums">{list.length}</span> {includeAllStages ? t('allJobs') : t('newJobs')}
             </h2>
             <select
               aria-label={t('sortAria')}
               value={sort}
               onChange={(e) => setSort(e.target.value as 'score' | 'newest')}
-              className="min-h-[44px] rounded bg-transparent px-2.5 text-sm font-semibold text-muted hover:bg-subtle"
+              className="min-h-[38px] rounded-md bg-transparent px-2 text-xs font-semibold text-muted hover:bg-subtle hover:text-ink ui-interactive"
             >
               <option value="score">{t('sortScore')}</option>
               <option value="newest">{t('sortNewest')}</option>
             </select>
           </div>
 
-          {shown.map((job) => (
-            <JobRow key={job.id} job={job} selected={job.id === selectedJob?.id} onSelect={select} />
-          ))}
-
-          {list.length > visible && (
-            <button
-              type="button"
-              onClick={() => setVisible((v) => v + PAGE_SIZE)}
-              className="min-h-[48px] w-full flex-none border-t border-line font-semibold text-muted hover:bg-subtle"
-            >
-              {t('showMore', { n: Math.min(PAGE_SIZE, list.length - visible) })}
-            </button>
-          )}
-
-          {list.length === 0 && (
-            <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 text-sm text-muted">
-              {loading && pool.length === 0 ? (
-                <span>{t('loadingJobs')}</span>
-              ) : hasFilters && pool.length > 0 ? (
-                <>
-                  <span>{t('noJobsFilters')}</span>
-                  <button type="button" onClick={clearFilters} className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px]">
-                    {t('clearFilters')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span>{t('noNewJobs')}</span>
-                  <button
-                    type="button"
-                    onClick={startScan}
-                    disabled={scanning}
-                    className="min-h-[44px] font-semibold text-ink underline underline-offset-[3px] disabled:opacity-60"
-                  >
-                    {t('scan')}
-                  </button>
-                </>
-              )}
+          {loading && pool.length === 0 ? (
+            <div role="status" aria-label={t('loadingJobs')} className="flex flex-col">
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div key={n} className="flex items-center gap-4 border-t border-line px-4 py-3.5 animate-pulse">
+                  <div className="flex w-10 flex-none flex-col gap-2">
+                    <div className="h-5 w-8 rounded bg-subtle" />
+                    <div className="h-1 w-full rounded bg-subtle" />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div className="h-4 w-3/4 rounded bg-subtle" />
+                    <div className="h-3.5 w-1/2 rounded bg-subtle" />
+                  </div>
+                  <div className="h-3.5 w-16 rounded bg-subtle" />
+                </div>
+              ))}
             </div>
+          ) : (
+            <>
+              {shown.map((job) => (
+                <JobRow key={job.id} job={job} selected={job.id === selectedJob?.id} onSelect={select} />
+              ))}
+
+              {list.length > visible && (
+                <button
+                  type="button"
+                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                  className="min-h-[46px] w-full flex-none border-t border-line text-sm font-semibold text-muted hover:bg-subtle hover:text-ink ui-interactive"
+                >
+                  {t('showMore', { n: Math.min(PAGE_SIZE, list.length - visible) })}
+                </button>
+              )}
+
+              {list.length === 0 && (
+                <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-5 text-sm text-muted">
+                  {hasFilters && pool.length > 0 ? (
+                    <>
+                      <span>{t('noJobsFilters')}</span>
+                      <button type="button" onClick={clearFilters} className="min-h-[40px] font-semibold text-ink underline underline-offset-[3px] ui-interactive">
+                        {t('clearFilters')}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span>{t('noNewJobs')}</span>
+                      <button
+                        type="button"
+                        onClick={startScan}
+                        disabled={scanning}
+                        className="min-h-[40px] font-semibold text-ink underline underline-offset-[3px] disabled:opacity-60 ui-interactive"
+                      >
+                        {t('scan')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
 
         <div
-          className={`fixed inset-0 z-40 overflow-y-auto bg-bg lg:static lg:z-auto lg:block lg:min-h-0 lg:min-w-0 lg:flex-[2.2_1_0%] lg:rounded-lg lg:border lg:border-line lg:bg-surface ${
+          className={`fixed inset-0 z-40 overflow-y-auto bg-bg lg:static lg:z-auto lg:block lg:min-h-0 lg:min-w-0 lg:flex-[2.2_1_0%] lg:rounded-xl lg:border lg:border-line lg:bg-surface ${
             picked ? '' : 'hidden'
           }`}
           {...(mobileDialog ? { role: 'dialog', 'aria-modal': true, 'aria-label': picked?.title } : {})}

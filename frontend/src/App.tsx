@@ -16,6 +16,7 @@ import { InsightsView } from './components/InsightsView';
 import { SettingsView } from './components/SettingsView';
 import { RoadmapPortfolioView } from './components/RoadmapPortfolioView';
 import { PrivacyView } from './components/PrivacyView';
+import { LandingView } from './components/LandingView';
 import { apiFetchJobs, apiUpdateJobStatus, apiDeleteJob, apiFetchMarketStats, apiGetSettings, apiCheckHealth, apiWakeBackend } from './lib/api';
 import type { Job, ApplicationStatus, MarketStats } from './types';
 
@@ -385,14 +386,25 @@ function AppContent() {
 
   if (authLoading && !isPrivacyRoute) {
     return (
-      <div className="h-dvh flex items-center justify-center bg-bg text-muted" role="status">
-        {t('loading')}
+      <div className="h-dvh flex items-center justify-center bg-bg text-muted" role="status" aria-label={t('loading')}>
+        <div className="flex flex-col items-center gap-3 animate-pulse">
+          <span aria-hidden="true" className="flex items-center justify-center w-8 h-8 rounded-lg bg-ink">
+            <span className="block w-2.5 h-2.5 rounded-full bg-accent" />
+          </span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">{t('loading')}</span>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="h-dvh flex flex-col bg-bg text-ink font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
+      >
+        {t('skipToContent')}
+      </a>
       <Navbar
         currentTab={isPrivacyRoute ? '' : activeTab}
         onSelectTab={handleSelectTab}
@@ -408,6 +420,7 @@ function AppContent() {
       />
 
       <main
+        id="main-content"
         className={`flex-1 min-h-0 w-full ${
           lockedMain ? 'overflow-hidden' : 'overflow-y-auto'
         }`}
@@ -415,43 +428,11 @@ function AppContent() {
         {isPrivacyRoute ? (
           <PrivacyView onBack={closePrivacy} />
         ) : !user ? (
-          <section className="max-w-xl mx-auto px-6 py-16 sm:py-24 flex flex-col gap-6">
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">
-              {t('heroTitle')}
-            </h1>
-            <p className="text-lg text-muted max-w-[52ch]">
-              {t('heroBody')}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => handleOpenAuth('signin')}
-                className="min-h-[48px] px-6 rounded-lg bg-accent text-on-accent font-bold"
-              >
-                {t('signIn')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsWaitlistOpen(true)}
-                className="min-h-[48px] px-6 rounded-lg border border-line text-ink font-semibold hover:bg-subtle"
-              >
-                {t('requestAccess')}
-              </button>
-            </div>
-            <p className="text-sm text-muted">
-              {t('inviteOnly')}{' '}
-              <a
-                href="/privacy"
-                onClick={(e) => {
-                  e.preventDefault();
-                  openPrivacy();
-                }}
-                className="font-semibold text-ink underline underline-offset-[3px]"
-              >
-                {t('privacy')}
-              </a>
-            </p>
-          </section>
+          <LandingView
+            onOpenAuth={() => handleOpenAuth('signin')}
+            onOpenWaitlist={() => setIsWaitlistOpen(true)}
+            onOpenPrivacy={openPrivacy}
+          />
         ) : (
           <Fragment key={currentUserId ?? 'anon'}>
             {activeTab === 'jobs' && (

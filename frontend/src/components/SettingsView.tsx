@@ -285,30 +285,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
     }
   };
 
-  const sectionLabel = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
-  const card = 'p-6 sm:p-8 rounded-lg bg-surface border border-line space-y-5';
+  const sectionLabel = 'section-kicker';
+  const card = 'p-6 sm:p-8 rounded-xl bg-surface border border-line space-y-5';
   const inputCls =
-    'w-full bg-surface border border-muted/70 rounded px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted focus:border-ink';
+    'w-full bg-surface border border-line rounded-lg px-3.5 min-h-[44px] text-base text-ink placeholder:text-muted transition-colors duration-200 ease-weighted focus:border-ink';
   const secondaryBtn =
-    'min-h-[44px] px-3.5 rounded border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
-  const tagBox = 'flex flex-wrap gap-2 p-3 rounded border border-muted/70 bg-surface min-h-[50px] items-center focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink';
+    'min-h-[42px] px-3.5 rounded-lg border border-line bg-transparent text-ink hover:bg-subtle text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 shrink-0 ui-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+  const tagBox = 'flex flex-wrap gap-2 p-3 rounded-lg border border-line bg-surface min-h-[50px] items-center transition-colors duration-200 ease-weighted focus-within:border-ink focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink';
   const tagCls =
-    'inline-flex items-center gap-1.5 pl-2.5 pr-1 min-h-[32px] rounded border border-line bg-subtle text-ink text-sm font-medium';
+    'inline-flex items-center gap-1.5 pl-2.5 pr-1 min-h-[32px] rounded-md border border-line bg-subtle text-ink text-sm font-medium';
   const tagRemove =
-    'min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded text-muted hover:text-ink';
+    'min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md text-muted hover:text-ink ui-interactive';
   const tagInput =
     'bg-transparent border-none text-base text-ink placeholder:text-muted outline-none w-full px-1 min-h-[32px]';
   const addBtn =
-    'min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded border border-line bg-transparent text-ink hover:bg-subtle shrink-0';
+    'min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-line bg-transparent text-ink hover:bg-subtle shrink-0 ui-interactive';
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div className="pb-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mb-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink mb-1">
             {t('title')}
           </h1>
-          <p className="text-base text-muted">
+          <p className="text-sm text-muted">
             {t('subtitle')}
           </p>
         </div>
@@ -317,7 +317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
           type="button"
           onClick={handleSaveSettings}
           disabled={saving || !settingsLoaded}
-          className="min-h-[44px] px-4 rounded bg-accent text-on-accent font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="min-h-[42px] px-4 rounded-lg bg-accent text-on-accent font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 ui-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {saving ? (
             <>

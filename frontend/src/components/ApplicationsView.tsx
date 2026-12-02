@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import type { ApplicationStatus, Job } from '../types';
 import { useT } from '../i18n';
 import { jobsStrings } from '../i18n/strings/jobs';
@@ -152,7 +153,7 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
         <button
           type="button"
           onClick={() => onOpenJob(job)}
-          className="min-h-[44px] truncate bg-transparent p-0 text-left font-sans text-[17px] font-bold tracking-tight text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="min-h-[42px] truncate bg-transparent p-0 text-left font-sans text-base font-semibold tracking-tight text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {job.title}
         </button>
@@ -161,14 +162,14 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
         </span>
       </div>
       <div
-        className={`min-w-0 flex-[1_1_220px] text-[15px] ${
+        className={`min-w-0 flex-[1_1_220px] text-sm ${
           job.status === 'offer' || job.status === 'interview' ? 'font-semibold text-ink' : 'text-muted'
         }`}
       >
         {contextLine(job, t)}
       </div>
       <div
-        className={`w-9 flex-none text-right font-mono text-[15px] font-medium ${scoreClass(job.match_score)}`}
+        className={`w-9 flex-none text-right font-mono text-sm tabular-nums font-medium ${scoreClass(job.match_score)}`}
         title={t('matchWithProfileTitle')}
       >
         {job.match_score != null ? Math.round(job.match_score) : '—'}
@@ -179,14 +180,12 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => onToggle(open ? null : job.id)}
-        className={`flex min-h-[44px] w-[172px] flex-none items-center justify-between gap-2 rounded border bg-transparent px-3.5 font-sans text-[15px] font-semibold text-ink hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          open ? 'border-ink' : 'border-line'
+        className={`flex min-h-[42px] w-[172px] flex-none items-center justify-between gap-2 rounded-lg border bg-transparent px-3.5 font-sans text-sm font-semibold text-ink hover:bg-subtle ui-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+          open ? 'border-ink bg-subtle' : 'border-line'
         }`}
       >
         {STAGE_LABEL[job.status] ? t(STAGE_LABEL[job.status]!) : job.status}
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted transition-transform duration-200 ease-weighted ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div
@@ -194,9 +193,9 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
           role="menu"
           aria-label={t('moveToStage')}
           onKeyDown={onMenuKey}
-          className="absolute right-4 top-[calc(100%-8px)] z-10 flex w-60 flex-col rounded-lg border border-line bg-surface p-1.5"
+          className="panel-enter absolute right-4 top-[calc(100%-8px)] z-10 flex w-60 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-sm"
         >
-          <div className="px-2.5 pb-1.5 pt-2 text-xs font-bold uppercase tracking-wider text-muted">
+          <div className="px-2.5 pb-1.5 pt-2 section-kicker">
             {t('moveTo')}
           </div>
           {MOVE_ITEMS.map((item, i) => {
@@ -209,16 +208,12 @@ function Row({ job, first, open, onToggle, onStatusChange, onOpenJob }: RowProps
                   role="menuitem"
                   aria-current={current ? 'true' : undefined}
                   onClick={() => pick(item.status)}
-                  className={`flex min-h-[44px] w-full items-center justify-between rounded px-2.5 text-left font-sans text-[15px] hover:bg-subtle focus-visible:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${
+                  className={`flex min-h-[42px] w-full items-center justify-between rounded-md px-2.5 text-left font-sans text-sm hover:bg-subtle ui-interactive focus-visible:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${
                     current ? 'bg-subtle font-bold text-ink' : item.muted ? 'text-muted' : 'text-ink'
                   }`}
                 >
                   {t(item.label)}
-                  {current && (
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
-                  )}
+                  {current && <Check aria-hidden="true" className="h-4 w-4 text-accent" strokeWidth={2.5} />}
                 </button>
               </div>
             );
@@ -258,18 +253,18 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-7 px-4 py-8 font-sans text-ink sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">{t('applicationsTitle')}</h1>
-        <p className="text-[15px] text-muted">
+        <h1 className="text-2xl sm:text-3xl font-bold leading-tight tracking-tight">{t('applicationsTitle')}</h1>
+        <p className="text-sm text-muted">
           {t('applicationsHint')}
         </p>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-px overflow-hidden rounded-lg border border-line bg-line">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-px overflow-hidden rounded-xl border border-line bg-line">
         {SUMMARY.map((s) => (
           <div key={s.status} className="flex flex-col gap-1 bg-surface px-5 py-4">
-            <div className="text-sm font-semibold text-muted">{t(s.title)}</div>
+            <div className="section-kicker">{t(s.title)}</div>
             <div
-              className={`font-mono text-4xl font-semibold leading-tight ${
+              className={`font-mono text-4xl font-semibold tabular-nums leading-tight ${
                 s.status === 'offer' ? 'text-accent' : 'text-ink'
               }`}
             >
@@ -281,7 +276,7 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
       </div>
 
       {total === 0 && (
-        <p className="rounded-lg border border-line bg-surface px-5 py-4 text-[15px] text-muted">
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">
           {t('noApplications')}
         </p>
       )}
@@ -291,24 +286,22 @@ export function ApplicationsView({ jobs, onStatusChange, onOpenJob }: Applicatio
         if (list.length === 0) return null;
         return (
           <section key={s} className="flex flex-col gap-2.5">
-            <h2 className="flex items-baseline gap-2.5 text-[13px] font-bold uppercase tracking-wider text-muted">
+            <h2 className="flex items-baseline gap-2.5 section-kicker">
               <span className="text-ink">{t(STAGE_LABEL[s]!)}</span>
-              <span className="font-mono font-medium">{list.length}</span>
+              <span className="font-mono tabular-nums font-medium">{list.length}</span>
             </h2>
-            <div className="rounded-lg border border-line bg-surface">{renderRows(list)}</div>
+            <div className="rounded-xl border border-line bg-surface">{renderRows(list)}</div>
           </section>
         );
       })}
 
       {closed.length > 0 && (
         <details className="group flex flex-col gap-2.5">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 rounded-lg border border-line px-5 hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
-            <span className="font-bold">{t('closed', { n: closed.length })}</span>
-            <svg aria-hidden="true" className="flex-none text-muted transition-transform group-open:rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
+          <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 rounded-xl border border-line bg-surface px-5 transition-colors duration-200 ease-weighted hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
+            <span className="text-sm font-semibold">{t('closed', { n: closed.length })}</span>
+            <ChevronRight aria-hidden="true" className="h-4 w-4 flex-none text-muted transition-transform duration-200 ease-weighted group-open:rotate-90" />
           </summary>
-          <div className="mt-2.5 rounded-lg border border-line bg-surface">{renderRows(closed)}</div>
+          <div className="mt-2.5 rounded-xl border border-line bg-surface">{renderRows(closed)}</div>
         </details>
       )}
     </div>

@@ -82,30 +82,33 @@ export const JobRow: React.FC<JobRowProps> = ({ job, selected, onSelect }) => {
       type="button"
       onClick={() => onSelect(job.id)}
       aria-current={selected ? 'true' : undefined}
-      className={`flex w-full items-center gap-4 border-t border-line px-4 py-3.5 text-left hover:bg-subtle ${
-        selected ? 'bg-subtle' : ''
+      className={`flex w-full items-center gap-4 border-t border-line px-4 py-3.5 text-left transition-colors duration-200 ease-weighted ${
+        selected ? 'bg-subtle ring-1 ring-inset ring-ink/15' : 'hover:bg-subtle/70'
       }`}
     >
-      <span className="flex w-10 flex-none flex-col gap-[7px]">
-        <span className={`font-mono text-[21px] font-bold leading-none ${scoreTone(score)}`}>
+      <span className="flex w-10 flex-none flex-col gap-1.5">
+        <span className={`font-mono text-xl font-bold tabular-nums leading-none ${scoreTone(score)}`}>
           {score ?? '—'}
         </span>
-        <span aria-hidden="true" className="block h-[3px] rounded-sm bg-line">
+        <span aria-hidden="true" className="block h-[3px] rounded-full bg-line">
           {score != null && (
             <span
-              className={`block h-[3px] rounded-sm ${barTone(score)}`}
+              className={`block h-[3px] rounded-full transition-[width] duration-300 ease-weighted ${barTone(score)}`}
               style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
             />
           )}
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-base font-bold tracking-tight">{job.title}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          {selected && <span aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full bg-accent" />}
+          <span className="truncate text-base font-semibold tracking-tight text-ink">{job.title}</span>
+        </span>
         <span className="truncate text-sm text-muted">{companyLine(job)}</span>
       </span>
       <span className="flex max-w-[40%] min-w-0 flex-none flex-col items-end gap-0.5 overflow-hidden text-right">
-        {job.salary && <span className="max-w-full truncate font-mono text-[13px] font-medium">{job.salary}</span>}
-        <span className="max-w-full truncate text-[13px] text-muted">{sourceAndTime(job, t, lang)}</span>
+        {job.salary && <span className="max-w-full truncate font-mono text-xs tabular-nums font-medium">{job.salary}</span>}
+        <span className="max-w-full truncate text-xs text-muted">{sourceAndTime(job, t, lang)}</span>
       </span>
     </button>
   );
@@ -121,9 +124,9 @@ interface JobDetailProps {
   backRef?: React.Ref<HTMLButtonElement>;
 }
 
-const sectionTitle = 'text-[13px] font-semibold uppercase tracking-wider text-muted';
+const sectionTitle = 'section-kicker';
 const secondaryBtn =
-  'min-h-[44px] rounded border border-line px-4 font-semibold hover:bg-subtle disabled:opacity-60';
+  'min-h-[42px] rounded-lg border border-line px-4 text-sm font-semibold hover:bg-subtle disabled:opacity-60 ui-interactive';
 
 export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, onBack, onCoverLetter, onDelete, backRef }) => {
   const t = useT(jobsStrings);
@@ -185,15 +188,15 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
           <div className={sectionTitle}>{sourceAndTime(job, t, lang)}</div>
-          <h1 className="text-[32px] font-extrabold leading-tight tracking-tight [text-wrap:balance]">{job.title}</h1>
-          <div className="text-[17px] text-muted">{companyLine(job)}</div>
-          {job.salary && <div className="font-mono text-[15px] font-medium">{job.salary}</div>}
+          <h1 className="text-2xl sm:text-3xl font-bold leading-tight tracking-tight">{job.title}</h1>
+          <div className="text-base text-muted">{companyLine(job)}</div>
+          {job.salary && <div className="font-mono text-sm tabular-nums font-medium">{job.salary}</div>}
         </div>
         <div className="flex flex-none flex-col items-end gap-1.5">
-          <div className={`font-mono text-[60px] font-semibold leading-[0.9] tracking-tighter ${scoreTone(score)}`}>
+          <div className={`font-mono text-5xl sm:text-6xl font-semibold tabular-nums leading-none tracking-tighter ${scoreTone(score)}`}>
             {score ?? '—'}
           </div>
-          <div className="text-[13px] text-muted">{t('matchWithProfile')}</div>
+          <div className="text-xs text-muted">{t('matchWithProfile')}</div>
         </div>
       </div>
 
@@ -203,7 +206,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
             href={job.url.trim()}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent hover:opacity-90"
+            className="flex min-h-[42px] items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:opacity-90 ui-interactive"
           >
             {t('openJob')}
             <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
@@ -212,7 +215,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           <button
             type="button"
             disabled
-            className="flex min-h-[44px] items-center gap-2 rounded bg-accent px-[18px] font-bold text-on-accent opacity-50 cursor-not-allowed"
+            className="flex min-h-[42px] items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent opacity-50 cursor-not-allowed"
           >
             {t('openJob')}
             <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
@@ -245,7 +248,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
           <button
             type="button"
             onClick={() => onStatus('archived')}
-            className="ml-auto min-h-[44px] rounded px-3 font-semibold text-muted hover:bg-subtle"
+            className="ml-auto min-h-[42px] rounded-lg px-3 text-sm font-semibold text-muted hover:bg-subtle hover:text-ink ui-interactive"
           >
             {t('notInterested')}
           </button>
@@ -253,7 +256,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       </div>
 
       {letterOpen && (
-        <section aria-label={t('coverLetter')} className="flex flex-col gap-3 rounded-lg border border-line p-4">
+        <section aria-label={t('coverLetter')} className="panel-enter flex flex-col gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className={sectionTitle}>{t('coverLetter')}</h2>
             <div className="flex gap-1">
@@ -261,7 +264,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="min-h-[44px] rounded px-3 text-sm font-semibold hover:bg-subtle"
+                  className="min-h-[38px] rounded-md px-3 text-xs font-semibold hover:bg-subtle ui-interactive"
                 >
                   {copied ? t('copied') : t('copy')}
                 </button>
@@ -269,13 +272,19 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
               <button
                 type="button"
                 onClick={() => setLetterOpen(false)}
-                className="min-h-[44px] rounded px-3 text-sm font-semibold text-muted hover:bg-subtle"
+                className="min-h-[38px] rounded-md px-3 text-xs font-semibold text-muted hover:bg-subtle hover:text-ink ui-interactive"
               >
                 {t('hide')}
               </button>
             </div>
           </div>
-          {generating && <p className="text-sm text-muted">{t('writingLetter')}</p>}
+          {generating && (
+            <div role="status" aria-label={t('writingLetter')} className="space-y-2 py-1 animate-pulse">
+              <div className="h-3.5 w-11/12 rounded bg-subtle" />
+              <div className="h-3.5 w-full rounded bg-subtle" />
+              <div className="h-3.5 w-2/3 rounded bg-subtle" />
+            </div>
+          )}
           {letterError && (
             <p className="text-sm">
               {letterError}{' '}
@@ -285,7 +294,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
                   setLetterError(null);
                   handleLetter();
                 }}
-                className="min-h-[44px] font-semibold underline underline-offset-[3px]"
+                className="min-h-[40px] font-semibold underline underline-offset-[3px]"
               >
                 {t('tryAgain')}
               </button>
@@ -298,7 +307,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({ job, authToken, onStatus, 
       {job.ai_summary && (
         <div className="flex flex-col gap-2.5 border-t border-line pt-7">
           <h2 className={sectionTitle}>{t('summary')}</h2>
-          <p className="max-w-[62ch] text-[17px] leading-relaxed [text-wrap:pretty]">{job.ai_summary}</p>
+          <p className="max-w-[62ch] text-base leading-relaxed">{job.ai_summary}</p>
         </div>
       )}
 

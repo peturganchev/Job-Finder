@@ -51,7 +51,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {/* Toast Notification Container */}
       <div
         aria-live="polite"
-        className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4"
+        className="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-2 sm:px-0"
       >
         {toasts.map((toast) => {
           const isError = toast.type === 'error';
@@ -61,7 +61,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             <div
               key={toast.id}
               role={isError ? 'alert' : 'status'}
-              className="pointer-events-auto flex items-start gap-3 p-3.5 rounded-lg border border-line bg-surface text-ink shadow-sm"
+              className="panel-enter pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl border border-line bg-surface text-ink shadow-sm"
             >
               {isError && <AlertCircle aria-hidden="true" className="w-5 h-5 text-accent shrink-0 mt-0.5" />}
               {isSuccess && <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-ink shrink-0 mt-0.5" />}
@@ -75,7 +75,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 type="button"
                 aria-label={t('close')}
                 onClick={() => removeToast(toast.id)}
-                className="text-muted hover:text-ink p-1 rounded hover:bg-subtle shrink-0"
+                className="text-muted hover:text-ink p-1 rounded-md hover:bg-subtle shrink-0 ui-interactive"
               >
                 <X aria-hidden="true" className="w-4 h-4" />
               </button>

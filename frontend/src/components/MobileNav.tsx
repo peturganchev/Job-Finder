@@ -25,12 +25,15 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentTab, onSelectTab, c
           type="button"
           aria-current={active ? 'page' : undefined}
           onClick={() => onSelectTab(tab.id)}
-          className={`flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-sm ${
-            active ? 'font-bold text-ink bg-subtle' : 'font-semibold text-muted'
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-xs transition-colors duration-200 ease-weighted ${
+            active ? 'font-bold text-ink bg-subtle' : 'font-semibold text-muted hover:text-ink'
           }`}
         >
-          <span>{t(tab.labelKey)}</span>
-          {count !== undefined && <span className="font-mono text-xs font-medium text-muted">{count}</span>}
+          <span className="flex items-center gap-1.5">
+            {active && <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />}
+            <span>{t(tab.labelKey)}</span>
+          </span>
+          {count !== undefined && <span className="font-mono text-xs tabular-nums font-medium text-muted">{count}</span>}
         </button>
       );
     })}

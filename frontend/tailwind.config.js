@@ -10,8 +10,8 @@ import plugin from 'tailwindcss/plugin';
  */
 const THEMES = {
   light: {
-    bg: '#CFE3F7', surface: '#EAF3FC', ink: '#10203A', muted: '#45546F',
-    line: '#A9C8E8', subtle: '#BCD6F1', accent: '#B02E12', 'on-accent': '#EAF3FC',
+    bg: '#F7F5F0', surface: '#FFFFFF', ink: '#141413', muted: '#57534E',
+    line: '#E4DFD7', subtle: '#EFECE6', accent: '#B02E12', 'on-accent': '#FFFFFF',
   },
   dark: {
     bg: '#15110E', surface: '#1D1814', ink: '#F1E7D6', muted: '#B0A291',
@@ -40,7 +40,10 @@ export default {
         sans: ['"Sofia Sans"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
-      borderRadius: { DEFAULT: '8px', lg: '10px' },
+      borderRadius: { md: '6px', DEFAULT: '8px', lg: '8px', xl: '12px' },
+      transitionTimingFunction: {
+        weighted: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
     },
   },
   plugins: [
