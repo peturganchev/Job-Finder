@@ -124,7 +124,16 @@ export const JobsView: React.FC<JobsViewProps> = ({
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusLine, setStatusLine] = useState('');
-  const timers = useRef<{ poll?: ReturnType<typeof setInterval>; failsafe?: ReturnType<typeof setTimeout> }>({});
+  const timers = useRef<{
+    poll?: ReturnType<typeof setTimeout>;
+    failsafe?: ReturnType<typeof setTimeout>;
+    postRefresh?: ReturnType<typeof setTimeout>;
+  }>({});
+  const mountedRef = useRef(true);
+  const tokenRef = useRef<string | null | undefined>(authToken);
+  useEffect(() => {
+    tokenRef.current = authToken;
+  }, [authToken]);
 
   const [includeAllStages, setIncludeAllStages] = useState(false);
   const [onlyRemote, setOnlyRemote] = useState(false);
@@ -143,13 +152,16 @@ export const JobsView: React.FC<JobsViewProps> = ({
     onSelectedJobChange?.(id);
   };
 
-  useEffect(
-    () => () => {
-      clearInterval(timers.current.poll);
-      clearTimeout(timers.current.failsafe);
-    },
-    []
-  );
+  useEffect(() => {
+    mountedRef.current = true;
+    const activeTimers = timers.current;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(activeTimers.poll);
+      clearTimeout(activeTimers.failsafe);
+      clearTimeout(activeTimers.postRefresh);
+    };
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -307,8 +319,9 @@ export const JobsView: React.FC<JobsViewProps> = ({
           max_jobs: Number(maxJobsPerSource) || 25,
           clear_new: clearOld,
         },
-        authToken
+        tokenRef.current
       );
+      if (!mountedRef.current) return;
 
       let lastFound = 0;
       let errors = 0;
@@ -317,19 +330,23 @@ export const JobsView: React.FC<JobsViewProps> = ({
       const finish = (message: string, ok: boolean) => {
         if (finished) return;
         finished = true;
-        clearInterval(timers.current.poll);
+        clearTimeout(timers.current.poll);
         clearTimeout(timers.current.failsafe);
+        if (!mountedRef.current) return;
         setStatusLine(message);
         setScanning(false);
         onRefresh();
-        setTimeout(onRefresh, 1500);
+        clearTimeout(timers.current.postRefresh);
+        timers.current.postRefresh = setTimeout(onRefresh, 1500);
         if (ok) showSuccess(t('scanDone'));
         else showError(message);
       };
 
-      timers.current.poll = setInterval(async () => {
+      const poll = async () => {
+        if (finished || !mountedRef.current) return;
         try {
-          const res = await apiGetSearchStatus(task_id, authToken);
+          const res = await apiGetSearchStatus(task_id, tokenRef.current);
+          if (finished || !mountedRef.current) return;
           errors = 0;
           if (res.logs?.length) setStatusLine(stripEmoji(res.logs[res.logs.length - 1]));
           if (typeof res.progress === 'number') setProgress(Math.round(res.progress));
@@ -341,10 +358,17 @@ export const JobsView: React.FC<JobsViewProps> = ({
           else if (res.status === 'failed')
             finish(res.error ? t('scanFailedWith', { error: stripEmoji(res.error) }) : t('scanFailed'), false);
         } catch {
+          if (finished || !mountedRef.current) return;
           errors += 1;
           if (errors >= 6) finish(t('scanLostConnection'), false);
+        } finally {
+          if (!finished && mountedRef.current) {
+            timers.current.poll = setTimeout(poll, 2000);
+          }
         }
-      }, 2000);
+      };
+
+      timers.current.poll = setTimeout(poll, 2000);
 
       timers.current.failsafe = setTimeout(
         () => finish(t('scanTooLong'), true),

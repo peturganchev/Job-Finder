@@ -164,11 +164,16 @@ export async function apiUpdateJobStatus(
   token?: string | null
 ): Promise<{ success: boolean; message: string }> {
   const url = `${API_BASE_URL}/api/jobs/${jobId}/status`;
-  const res = await fetch(url, {
-    method: 'PATCH',
-    headers: getHeaders(token),
-    body: JSON.stringify({ status: newStatus }),
-  });
+  const res = await fetchWithColdStartRetry(
+    url,
+    {
+      method: 'PATCH',
+      headers: getHeaders(token),
+      body: JSON.stringify({ status: newStatus }),
+    },
+    4,
+    1500
+  );
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to update status`);
@@ -182,10 +187,15 @@ export async function apiDeleteJob(
   token?: string | null
 ): Promise<{ success: boolean }> {
   const url = `${API_BASE_URL}/api/jobs/${jobId}`;
-  const res = await fetch(url, {
-    method: 'DELETE',
-    headers: getHeaders(token),
-  });
+  const res = await fetchWithColdStartRetry(
+    url,
+    {
+      method: 'DELETE',
+      headers: getHeaders(token),
+    },
+    4,
+    1500
+  );
   if (!res.ok) {
     throw new Error(`Failed to delete job`);
   }
@@ -321,12 +331,17 @@ export async function apiParseCV(
   const timer = setTimeout(() => controller.abort(), 60_000);
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: formData,
-      signal: controller.signal,
-    });
+    res = await fetchWithColdStartRetry(
+      url,
+      {
+        method: 'POST',
+        headers,
+        body: formData,
+        signal: controller.signal,
+      },
+      3,
+      2000
+    );
   } catch (err: unknown) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw new Error(
@@ -415,6 +430,9 @@ export interface GeminiVerifyResponse {
 
 /** Fetch user settings: Supabase-first (~150ms), quick FastAPI fetch fallback (2500ms timeout), then sensible defaults */
 export async function apiGetSettings(token?: string | null): Promise<SettingsData> {
+  let isSignedIn = Boolean(token);
+  let supabaseFailed = false;
+
   // 1. FIRST execute the Supabase query against 'user_settings' for immediate response
   try {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -425,14 +443,18 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
     }
 
     if (userId) {
+      isSignedIn = true;
       // gemini_api_key is not readable from the browser (migration 007); only its masked form.
-      const { data: row } = await supabase
+      const { data: row, error: sbError } = await supabase
         .from('user_settings')
         .select('gemini_api_key_masked, gemini_model, keywords, location, remote_location, sources, blacklist_titles, blacklist_companies, roadmap_progress, ui_mode, theme, max_jobs_per_source')
         .eq('user_id', userId)
         .maybeSingle();
 
-      if (row) {
+      if (sbError) {
+        supabaseFailed = true;
+        console.warn('[apiGetSettings] Supabase query returned error:', sbError);
+      } else if (row) {
         const rp = row.roadmap_progress || {};
         const uiPrefs = rp._ui_preferences || {};
 
@@ -466,6 +488,7 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
       }
     }
   } catch (err) {
+    supabaseFailed = true;
     console.warn('[apiGetSettings] Supabase-first query failed:', err);
   }
 
@@ -473,16 +496,24 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
-    const res = await fetch(`${API_BASE_URL}/api/settings`, {
-      headers: getHeaders(token),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (res.ok) {
-      return await res.json();
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/settings`, {
+        headers: getHeaders(token),
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } finally {
+      clearTimeout(timer);
     }
   } catch (err) {
     console.warn('[apiGetSettings] Quick FastAPI fetch failed/timed out:', err);
+  }
+
+  // Never hand empty defaults to a signed-in user when both reads failed, or a subsequent Save would wipe their data.
+  if (isSignedIn && supabaseFailed) {
+    throw new Error('Failed to load settings');
   }
 
   // 3. Return sensible defaults immediately
@@ -575,48 +606,54 @@ export async function apiUpdateSettings(
         supabasePayload.sources = sourcesObj;
       }
 
-      // Prepare roadmap_progress with embedded _ui_preferences
-      let curRp: Record<string, any> = payload.roadmap_progress ? { ...payload.roadmap_progress } : {};
+      // Prepare roadmap_progress with embedded _ui_preferences only if read succeeded, to avoid wiping existing progress.
+      let curRp: Record<string, any> | null = payload.roadmap_progress ? { ...payload.roadmap_progress } : null;
       if (!payload.roadmap_progress) {
         try {
-          const { data: existingData } = await supabase
+          const { data: existingData, error: rpError } = await supabase
             .from('user_settings')
             .select('roadmap_progress')
             .eq('user_id', activeUserId)
             .maybeSingle();
-          if (existingData?.roadmap_progress && typeof existingData.roadmap_progress === 'object') {
-            curRp = { ...existingData.roadmap_progress };
+          if (rpError) {
+            console.warn('[apiUpdateSettings] Failed to read existing roadmap_progress; skipping write:', rpError);
+          } else {
+            curRp = (existingData?.roadmap_progress && typeof existingData.roadmap_progress === 'object')
+              ? { ...existingData.roadmap_progress }
+              : {};
           }
-        } catch {
-          // Ignore fetch error and fallback to default
+        } catch (rpErr) {
+          console.warn('[apiUpdateSettings] Failed to read existing roadmap_progress; skipping write:', rpErr);
         }
       }
 
-      const curUi: Record<string, any> = (curRp._ui_preferences && typeof curRp._ui_preferences === 'object')
-        ? { ...curRp._ui_preferences }
-        : {};
+      if (curRp !== null) {
+        const curUi: Record<string, any> = (curRp._ui_preferences && typeof curRp._ui_preferences === 'object')
+          ? { ...curRp._ui_preferences }
+          : {};
 
-      if (payload.ui_mode !== undefined) {
-        curUi.ui_mode = payload.ui_mode;
-      } else if (!curUi.ui_mode) {
-        curUi.ui_mode = (typeof window !== 'undefined' && window.localStorage?.getItem('jf_ui_mode')) || 'simple';
+        if (payload.ui_mode !== undefined) {
+          curUi.ui_mode = payload.ui_mode;
+        } else if (!curUi.ui_mode) {
+          curUi.ui_mode = (typeof window !== 'undefined' && window.localStorage?.getItem('jf_ui_mode')) || 'simple';
+        }
+
+        if (payload.theme !== undefined) {
+          curUi.theme = payload.theme;
+        } else if (!curUi.theme) {
+          curUi.theme = (typeof window !== 'undefined' && window.localStorage?.getItem('jf_theme')) || 'dark';
+        }
+
+        if (payload.max_jobs_per_source !== undefined) {
+          curUi.max_jobs_per_source = payload.max_jobs_per_source;
+        } else if (curUi.max_jobs_per_source === undefined) {
+          const storedMax = typeof window !== 'undefined' ? Number(window.localStorage?.getItem('jf_max_jobs_per_source')) : 0;
+          curUi.max_jobs_per_source = storedMax || 25;
+        }
+
+        curRp._ui_preferences = curUi;
+        supabasePayload.roadmap_progress = curRp;
       }
-
-      if (payload.theme !== undefined) {
-        curUi.theme = payload.theme;
-      } else if (!curUi.theme) {
-        curUi.theme = (typeof window !== 'undefined' && window.localStorage?.getItem('jf_theme')) || 'dark';
-      }
-
-      if (payload.max_jobs_per_source !== undefined) {
-        curUi.max_jobs_per_source = payload.max_jobs_per_source;
-      } else if (curUi.max_jobs_per_source === undefined) {
-        const storedMax = typeof window !== 'undefined' ? Number(window.localStorage?.getItem('jf_max_jobs_per_source')) : 0;
-        curUi.max_jobs_per_source = storedMax || 25;
-      }
-
-      curRp._ui_preferences = curUi;
-      supabasePayload.roadmap_progress = curRp;
 
       const { error: sbError } = await supabase
         .from('user_settings')

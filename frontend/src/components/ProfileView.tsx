@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Upload,
   Save,
@@ -39,19 +39,40 @@ export const ProfileView: React.FC = () => {
   // UI status
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saving before stored profile data arrives would overwrite it with empty fields.
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [prevUserId, setPrevUserId] = useState<string | undefined>(user?.id);
+  if (prevUserId !== user?.id) {
+    setPrevUserId(user?.id);
+    setProfileLoaded(false);
+  }
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   // Load existing profile from Supabase user_settings
   useEffect(() => {
-    if (!user) return;
-    supabase
-      .from('user_settings')
-      .select('profile_data, keywords')
-      .eq('user_id', user.id)
-      .limit(1)
-      .then(({ data, error }) => {
-        if (!error && data && data[0]?.profile_data) {
-          const p = data[0].profile_data;
+    const userId = user?.id;
+    if (!userId) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('profile_data, keywords')
+          .eq('user_id', userId)
+          .limit(1);
+        if (!active) return;
+        if (error) {
+          setStatusMsg({ type: 'error', text: tRef.current('loadError') });
+          return;
+        }
+        const p = data?.[0]?.profile_data;
+        if (p) {
           if (p.name) setFullName(p.name);
           if (p.current_title) setCurrentTitle(p.current_title);
           if (p.summary) setSummary(p.summary);
@@ -60,8 +81,18 @@ export const ProfileView: React.FC = () => {
           if (p.target_roles) setTargetRoles(p.target_roles);
           if (p.languages) setLanguages(p.languages);
         }
-      });
-  }, [user]);
+        setProfileLoaded(true);
+      } catch {
+        if (active) {
+          setStatusMsg({ type: 'error', text: tRef.current('loadError') });
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Handle PDF file upload
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -174,7 +205,7 @@ export const ProfileView: React.FC = () => {
 
   // Save profile to Supabase user_settings
   const handleSaveProfile = async () => {
-    if (!user) return;
+    if (!user || !profileLoaded) return;
     setSaving(true);
     setStatusMsg(null);
 
@@ -240,7 +271,7 @@ export const ProfileView: React.FC = () => {
         <button
           type="button"
           onClick={handleSaveProfile}
-          disabled={saving || parsing}
+          disabled={saving || parsing || !profileLoaded}
           className="min-h-[42px] px-4 rounded-lg bg-accent text-on-accent font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 ui-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           {saving ? (

@@ -168,6 +168,16 @@ function AppContent() {
     tokenRef.current = session?.access_token;
   }, [session?.access_token]);
 
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  const showErrorRef = useRef(showError);
+  useEffect(() => {
+    showErrorRef.current = showError;
+  }, [showError]);
+
   // Monotonic counter: only the most recent jobs request may update the state
   const jobsRequestId = useRef(0);
 
@@ -183,6 +193,9 @@ function AppContent() {
       setApiHealthy(true);
     } catch (err) {
       console.error('Error fetching jobs:', err);
+      if (requestId === jobsRequestId.current) {
+        showErrorRef.current(tRef.current('loadJobsFailed'));
+      }
     } finally {
       if (requestId === jobsRequestId.current) setLoadingJobs(false);
     }
@@ -218,6 +231,7 @@ function AppContent() {
       setApiHealthy(true);
     } catch (err) {
       console.error('Error fetching market stats:', err);
+      showErrorRef.current(tRef.current('loadStatsFailed'));
     } finally {
       setLoadingStats(false);
     }

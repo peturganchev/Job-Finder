@@ -15,6 +15,8 @@ export const shellStrings = defineStrings({
     wakeDown: 'The server is not responding. Try again in a moment.',
     statusNotSaved: 'The change was not saved. Try again.',
     deleteFailed: 'The job was not deleted. Try again.',
+    loadJobsFailed: 'Could not load jobs. Try again.',
+    loadStatsFailed: 'Could not load market stats.',
     loading: 'Loading…',
     heroTitle: 'Jobs that actually fit your profile.',
     heroBody:
@@ -68,6 +70,8 @@ export const shellStrings = defineStrings({
     wakeDown: 'Сървърът не отговаря. Опитайте отново след малко.',
     statusNotSaved: 'Промяната не беше записана. Опитайте отново.',
     deleteFailed: 'Обявата не беше изтрита. Опитайте отново.',
+    loadJobsFailed: 'Обявите не можаха да се заредят. Опитайте отново.',
+    loadStatsFailed: 'Пазарната статистика не можа да се зареди.',
     loading: 'Зареждане…',
     heroTitle: 'Обявите, които наистина пасват на профила ти.',
     heroBody:

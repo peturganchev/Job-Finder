@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Save, CheckCircle2, AlertCircle, Loader2, Eye, EyeOff, Plus, X, Sun, Moon, RefreshCw } from 'lucide-react';
 import { apiGetSettings, apiUpdateSettings, apiVerifyGeminiKey, type SettingsData } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +15,7 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode, onUIModeChange, onSettingsSaved }) => {
-  const { session, isWaitlistAdmin } = useAuth();
+  const { user, session, isWaitlistAdmin } = useAuth();
   const { showSuccess, showError } = useToast();
   const t = useT(settingsStrings);
   const { lang, setLang } = useLang();
@@ -27,6 +27,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
   const [saving, setSaving] = useState<boolean>(false);
   // Saving before the stored settings arrive would overwrite them with empty lists.
   const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
+  const [prevUserId, setPrevUserId] = useState<string | undefined>(user?.id);
+  if (prevUserId !== user?.id) {
+    setPrevUserId(user?.id);
+    setSettingsLoaded(false);
+  }
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // UI Mode & Theme
@@ -97,10 +102,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
     return 25;
   });
 
-  // Load settings on mount
+  // Keep latest token and translator in refs so JWT refreshes or language switches do not re-fetch and overwrite unsaved edits.
+  const tokenRef = useRef<string | undefined>(session?.access_token);
   useEffect(() => {
-    apiGetSettings(session?.access_token)
+    tokenRef.current = session?.access_token;
+  }, [session?.access_token]);
+
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  // Load settings on mount or user switch
+  useEffect(() => {
+    let active = true;
+    apiGetSettings(tokenRef.current)
       .then((data: SettingsData) => {
+        if (!active) return;
         if (data.ui_mode) {
           setCurrentUIMode(data.ui_mode);
           localStorage.setItem('jf_ui_mode', data.ui_mode);
@@ -139,8 +157,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenAdmin, uiMode,
       })
       .catch((err) => {
         console.error('Failed to load settings:', err);
+        if (active) {
+          setStatusMsg({ type: 'error', text: tRef.current('loadError') });
+        }
       });
-  }, [session, applyServerTheme]);
+    return () => {
+      active = false;
+    };
+  }, [user?.id, applyServerTheme]);
 
   // Verify Key Handler (empty input = the saved key, checked by the backend)
   const handleVerifyKey = async () => {

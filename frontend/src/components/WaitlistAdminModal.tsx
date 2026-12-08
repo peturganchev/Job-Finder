@@ -99,11 +99,21 @@ export const WaitlistAdminModal: React.FC<WaitlistAdminModalProps> = ({ isOpen, 
     return `https://job-finder.archevyn.dev/?register=true&email=${encodeURIComponent(email)}`;
   };
 
-  const handleCopyInvite = (req: WaitlistRequestItem) => {
+  const handleCopyInvite = async (req: WaitlistRequestItem) => {
     const url = getInviteUrl(req.email);
-    navigator.clipboard.writeText(url);
-    setCopiedId(req.id);
-    setTimeout(() => setCopiedId(null), 2500);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(req.id);
+      setTimeout(() => setCopiedId(null), 2500);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : lang === 'bg'
+            ? 'Линкът не можа да се копира в клипборда.'
+            : 'Could not copy invite link to clipboard.'
+      );
+    }
   };
 
   useEffect(() => {
