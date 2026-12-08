@@ -108,10 +108,9 @@ def test_job_lifecycle():
 
         # 2. Update status
         res_status = client.patch(f"/api/jobs/{job_str_id}/status", json={"status": "applied"})
-        # Might return 200 or 400 if user_id is required in Supabase multi-user mode
-        if res_status.status_code == 200:
-            assert res_status.json()["data"]["status"] == "applied"
-            print("✅ PATCH /api/jobs/{id}/status passed")
+        assert res_status.status_code == 200, f"PATCH /api/jobs/{job_str_id}/status failed: {res_status.text}"
+        assert res_status.json()["data"]["status"] == "applied"
+        print("✅ PATCH /api/jobs/{id}/status passed")
 
         # 3. Update AI analysis
         res_ai = client.patch(
@@ -123,9 +122,9 @@ def test_job_lifecycle():
                 "missing_skills": ["Robotics"],
             }
         )
-        if res_ai.status_code == 200:
-            assert res_ai.json()["data"]["match_score"] == 92
-            print("✅ PATCH /api/jobs/{id}/ai passed")
+        assert res_ai.status_code == 200, f"PATCH /api/jobs/{job_str_id}/ai failed: {res_ai.text}"
+        assert res_ai.json()["data"]["match_score"] == 92
+        print("✅ PATCH /api/jobs/{id}/ai passed")
 
     finally:
         # Cleanup

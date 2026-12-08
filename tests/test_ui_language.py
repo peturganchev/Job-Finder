@@ -59,7 +59,9 @@ def test_body_size_limit_413_language(headers, expected):
     assert res.json()["detail"] == expected
 
 
-def test_rate_limit_429_language():
+def test_rate_limit_429_language(monkeypatch):
+    monkeypatch.setattr(waitlist, "get_service_role_client", lambda: None)
+    monkeypatch.setattr(waitlist, "get_supabase_client", lambda: None)
     client = TestClient(app)
     rl._HITS.clear()
     try:

@@ -37,7 +37,7 @@ router = APIRouter()
 
 # In-memory storage for active search tasks
 TASK_REGISTRY: Dict[str, Dict[str, Any]] = {}
-_START_LOCK = threading.Lock()
+_START_LOCK = threading.RLock()
 # A task with no progress for this long no longer blocks new searches (e.g. a hung scraper).
 ACTIVE_TASK_STALE_SECONDS = 15 * 60
 # Finished tasks stay pollable this long, then leave memory (Supabase scrape_tasks keeps them).
@@ -47,21 +47,23 @@ MAX_TASK_LOGS = 200
 
 def _evict_finished_tasks() -> None:
     now = datetime.now()
-    for task_id, t in list(TASK_REGISTRY.items()):
-        if t.get("status") not in ("pending", "running") and (
-            now - datetime.fromisoformat(t["updated_at"])
-        ).total_seconds() > FINISHED_TASK_TTL_SECONDS:
-            TASK_REGISTRY.pop(task_id, None)
+    with _START_LOCK:
+        for task_id, t in list(TASK_REGISTRY.items()):
+            if t.get("status") not in ("pending", "running") and (
+                now - datetime.fromisoformat(t["updated_at"])
+            ).total_seconds() > FINISHED_TASK_TTL_SECONDS:
+                TASK_REGISTRY.pop(task_id, None)
 
 
 def _has_active_task(user_id: str) -> bool:
     now = datetime.now()
-    return any(
-        t.get("user_id") == user_id
-        and t.get("status") in ("pending", "running")
-        and (now - datetime.fromisoformat(t["updated_at"])).total_seconds() < ACTIVE_TASK_STALE_SECONDS
-        for t in TASK_REGISTRY.values()
-    )
+    with _START_LOCK:
+        return any(
+            t.get("user_id") == user_id
+            and t.get("status") in ("pending", "running")
+            and (now - datetime.fromisoformat(t["updated_at"])).total_seconds() < ACTIVE_TASK_STALE_SECONDS
+            for t in TASK_REGISTRY.values()
+        )
 
 
 DEFAULT_SEARCH_SOURCES = ["dev_bg", "jobs_bg", "linkedin", "euremotejobs", "hackernews", "himalayas", "remoteok", "weworkremotely"]
@@ -79,45 +81,47 @@ def _update_task(
 ):
     """Synchronizes task state in memory and optionally in Supabase."""
     now_str = datetime.now().isoformat()
-    task = TASK_REGISTRY.setdefault(task_id, {
-        "task_id": task_id,
-        "status": "pending",
-        "progress": 0,
-        "logs": [],
-        "jobs_found": 0,
-        "error": None,
-        "created_at": now_str,
-        "updated_at": now_str,
-        "user_id": user_id,
-    })
+    with _START_LOCK:
+        task = TASK_REGISTRY.setdefault(task_id, {
+            "task_id": task_id,
+            "status": "pending",
+            "progress": 0,
+            "logs": [],
+            "jobs_found": 0,
+            "error": None,
+            "created_at": now_str,
+            "updated_at": now_str,
+            "user_id": user_id,
+        })
 
-    if status_str:
-        task["status"] = status_str
-    if progress is not None:
-        task["progress"] = max(0, min(100, progress))
-    if log_msg:
-        task["logs"].append(f"[{datetime.now().strftime('%H:%M:%S')}] {log_msg}")
-        del task["logs"][:-MAX_TASK_LOGS]
-    if jobs_found is not None:
-        task["jobs_found"] = jobs_found
-    if error is not None:
-        task["error"] = error
-    task["updated_at"] = now_str
+        if status_str:
+            task["status"] = status_str
+        if progress is not None:
+            task["progress"] = max(0, min(100, progress))
+        if log_msg:
+            task["logs"].append(f"[{datetime.now().strftime('%H:%M:%S')}] {log_msg}")
+            del task["logs"][:-MAX_TASK_LOGS]
+        if jobs_found is not None:
+            task["jobs_found"] = jobs_found
+        if error is not None:
+            task["error"] = error
+        task["updated_at"] = now_str
+        snapshot = {
+            "task_id": task_id,
+            "user_id": user_id,
+            "status": task["status"],
+            "progress": task["progress"],
+            "logs": list(task["logs"][-50:]),
+            "jobs_found": task["jobs_found"],
+            "updated_at": now_str,
+        }
 
     client = get_supabase_client()
     if client and user_id:
         try:
             if access_token:
                 client.postgrest.auth(access_token)
-            client.table("scrape_tasks").upsert({
-                "task_id": task_id,
-                "user_id": user_id,
-                "status": task["status"],
-                "progress": task["progress"],
-                "logs": task["logs"][-50:],
-                "jobs_found": task["jobs_found"],
-                "updated_at": now_str,
-            }, on_conflict="task_id").execute()
+            client.table("scrape_tasks").upsert(snapshot, on_conflict="task_id").execute()
         except Exception:
             pass
 
@@ -155,7 +159,9 @@ def execute_search_job(
             access_token=access_token,
         )
     finally:
-        if TASK_REGISTRY.get(task_id, {}).get("status") in ("pending", "running"):
+        with _START_LOCK:
+            still_active = TASK_REGISTRY.get(task_id, {}).get("status") in ("pending", "running")
+        if still_active:
             _update_task(
                 task_id,
                 status_str="failed",
@@ -604,6 +610,10 @@ def start_search(
             user_id=user_id,
             access_token=access_token,
         )
+        task_snap = TASK_REGISTRY[task_id]
+        initial_logs = list(task_snap["logs"])
+        created_at = task_snap["created_at"]
+        updated_at = task_snap["updated_at"]
 
     # The user JWT expires (~1h) while long searches run, so with a service role the job runs
     # without it; every write it makes is scoped by user_id.
@@ -620,10 +630,10 @@ def start_search(
         task_id=task_id,
         status="pending",
         progress=0,
-        logs=TASK_REGISTRY[task_id]["logs"],
+        logs=initial_logs,
         jobs_found=0,
-        created_at=TASK_REGISTRY[task_id]["created_at"],
-        updated_at=TASK_REGISTRY[task_id]["updated_at"],
+        created_at=created_at,
+        updated_at=updated_at,
     )
 
 
@@ -635,23 +645,24 @@ def get_task_status(
     """
     Returns live progress, percentage, and log messages for the given task_id.
     """
-    if task_id in TASK_REGISTRY:
-        t = TASK_REGISTRY[task_id]
-        if t.get("user_id") != user["id"]:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Search task not found."
+    with _START_LOCK:
+        t = TASK_REGISTRY.get(task_id)
+        if t is not None:
+            if t.get("user_id") != user["id"]:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Search task not found."
+                )
+            return SearchTaskStatusResponse(
+                task_id=t["task_id"],
+                status=t["status"],
+                progress=t["progress"],
+                logs=list(t["logs"]),
+                jobs_found=t.get("jobs_found", 0),
+                error=t.get("error"),
+                created_at=t.get("created_at"),
+                updated_at=t.get("updated_at"),
             )
-        return SearchTaskStatusResponse(
-            task_id=t["task_id"],
-            status=t["status"],
-            progress=t["progress"],
-            logs=t["logs"],
-            jobs_found=t.get("jobs_found", 0),
-            error=t.get("error"),
-            created_at=t.get("created_at"),
-            updated_at=t.get("updated_at"),
-        )
 
     client = get_supabase_client()
     if client:
@@ -693,21 +704,22 @@ def list_tasks(
     """Lists recent in-memory search tasks for the authenticated user."""
     user_id = user["id"]
     tasks = []
-    for t in TASK_REGISTRY.values():
-        if t.get("user_id") != user_id:
-            continue
-        tasks.append(
-            SearchTaskStatusResponse(
-                task_id=t["task_id"],
-                status=t["status"],
-                progress=t["progress"],
-                logs=t["logs"][-10:],
-                jobs_found=t.get("jobs_found", 0),
-                error=t.get("error"),
-                created_at=t.get("created_at"),
-                updated_at=t.get("updated_at"),
+    with _START_LOCK:
+        for t in TASK_REGISTRY.values():
+            if t.get("user_id") != user_id:
+                continue
+            tasks.append(
+                SearchTaskStatusResponse(
+                    task_id=t["task_id"],
+                    status=t["status"],
+                    progress=t["progress"],
+                    logs=list(t["logs"][-10:]),
+                    jobs_found=t.get("jobs_found", 0),
+                    error=t.get("error"),
+                    created_at=t.get("created_at"),
+                    updated_at=t.get("updated_at"),
+                )
             )
-        )
     return SearchTaskListResponse(tasks=tasks, total=len(tasks))
 
 

@@ -25,6 +25,7 @@ from src.api.dependencies import (
 )
 from src.database.models import ApplicationStatus
 from src.database.repository import get_repository
+from src.scrapers.dev_bg import safe_job_url
 from src.scrapers.email_digest_parser import JobsBgEmailParser, batch_categorize_jobs, classify_job_rule_based
 
 router = APIRouter()
@@ -249,8 +250,8 @@ def generate_cover_letter(
     if payload.job_id and letter:
         try:
             repo.update_cover_letter(job_id=payload.job_id, cover_letter=letter)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"⚠️ Failed to persist cover letter for job {payload.job_id}: {e}")
 
     return CoverLetterResponse(
         job_id=payload.job_id,
@@ -366,11 +367,21 @@ def backfill_jobs_batch(
     if not request.jobs:
         return StandardMessageResponse(success=True, message="No jobs provided.", data={"saved_count": 0})
 
+    valid_jobs = []
     for j in request.jobs:
+        raw_url = str(j.get("url") or "").strip()
+        valid_url = safe_job_url(raw_url, "https://www.jobs.bg/", "jobs.bg") if raw_url else None
+        if not valid_url:
+            continue
+        j["url"] = valid_url
         if not j.get("category"):
             j["category"] = classify_job_rule_based(j.get("title", ""), j.get("description", ""), j.get("skills"))
+        valid_jobs.append(j)
 
-    saved = repo.upsert_jobs_bg(request.jobs)
+    if not valid_jobs:
+        return StandardMessageResponse(success=True, message="No valid jobs provided.", data={"saved_count": 0})
+
+    saved = repo.upsert_jobs_bg(valid_jobs)
     return StandardMessageResponse(
         success=True,
         message=f"Successfully upserted {saved} positions into jobs_bg catalog.",

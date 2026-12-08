@@ -25,8 +25,11 @@ RUN playwright install --with-deps chromium
 # Copy application source code
 COPY . /app/
 
-# Create required directories for persistent storage
-RUN mkdir -p /app/data /app/reports
+# Create required directories and non-root runtime user
+RUN mkdir -p /app/data /app/reports \
+    && useradd --create-home --shell /bin/bash appuser \
+    && chown -R appuser:appuser /app \
+    && chmod -R a+rX /ms-playwright
 
 # Expose API port
 EXPOSE 8000
@@ -34,6 +37,8 @@ EXPOSE 8000
 # Container healthcheck targeting the FastAPI /api/health endpoint
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:8000/api/health || exit 1
+
+USER appuser
 
 # Start FastAPI application via Uvicorn
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

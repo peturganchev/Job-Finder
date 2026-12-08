@@ -25,7 +25,11 @@ def client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     secret = os.getenv("PROXY_SECRET", "")
     provided = request.headers.get("x-proxy-secret", "")
-    trust_client_ip = not secret or hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
+    is_prod = bool(os.getenv("RENDER")) or os.getenv("ENVIRONMENT", "").strip().lower() == "production"
+    if secret:
+        trust_client_ip = hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
+    else:
+        trust_client_ip = not is_prod
     if trust_client_ip:
         client = request.headers.get("x-client-ip", "").strip()
         if client:

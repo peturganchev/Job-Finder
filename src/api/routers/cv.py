@@ -181,8 +181,8 @@ def parse_cv_json(
         try:
             extractor = CVAIExtractor(api_key=api_key, model_name=analyzer.model_name)
             parsed_data = extractor.parse_cv(raw_text, lang)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"⚠️ Gemini CV extraction failed, using heuristic: {e}")
 
     if not parsed_data:
         parsed_data = _heuristic_cv_extract(raw_text)
@@ -240,8 +240,8 @@ def generate_cover_letter(
     if payload.job_id and letter:
         try:
             repo.update_cover_letter(job_id=payload.job_id, cover_letter=letter)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"⚠️ Failed to persist cover letter for job {payload.job_id}: {e}")
 
     return CoverLetterResponse(
         job_id=payload.job_id,

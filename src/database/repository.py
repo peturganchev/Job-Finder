@@ -142,7 +142,7 @@ class JobRepository:
                     ai_summary = ?,
                     matched_skills = ?,
                     missing_skills = ?,
-                    cover_letter = ?
+                    cover_letter = COALESCE(?, cover_letter)
                 WHERE id = ?
             """, (
                 match_score,

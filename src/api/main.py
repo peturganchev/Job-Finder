@@ -16,7 +16,7 @@ from src.api.routers import jobs, search, cv, market, settings, waitlist
 MAX_REQUEST_BYTES = 6 * 1024 * 1024
 
 # Render sets RENDER=true; production hides the API docs and drops localhost CORS origins.
-IS_PRODUCTION = bool(os.getenv("RENDER"))
+IS_PRODUCTION = bool(os.getenv("RENDER")) or os.getenv("ENVIRONMENT", "").strip().lower() == "production"
 
 app = FastAPI(
     title="Job-Finder Market Intelligence API",
@@ -72,6 +72,36 @@ class BodySizeLimitMiddleware:
         await self.app(scope, limited_receive, send)
 
 
+class SecurityHeadersMiddleware:
+    """Adds baseline security headers to all HTTP responses."""
+
+    _DEFAULT_HEADERS = (
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"strict-origin-when-cross-origin"),
+        (b"cache-control", b"no-store"),
+    )
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                existing = {k.lower() for k, _ in headers}
+                for key, val in self._DEFAULT_HEADERS:
+                    if key not in existing:
+                        headers.append((key, val))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 app.add_middleware(BodySizeLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -81,6 +111,7 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Rate-Limited", "Retry-After"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.get("/", summary="Root index")

@@ -148,9 +148,10 @@ class SupabaseRepository:
                 "ai_summary": ai_summary,
                 "matched_skills": matched_skills or [],
                 "missing_skills": missing_skills or [],
-                "cover_letter": cover_letter,
                 "updated_at": datetime.now().isoformat()
             }
+            if cover_letter is not None:
+                payload["cover_letter"] = cover_letter
             try:
                 res = self.client.table("user_jobs").upsert(payload, on_conflict="user_id,job_id").execute()
                 return len(res.data) > 0

@@ -202,3 +202,194 @@ def test_search_enforces_user_blacklist_across_set_search_context_and_jobs_bg(mo
     search_router._run_search_job("t-bl-1", req, user_id="u1", access_token=None, language="en")
 
     assert added_titles == ["Junior QA Engineer", "Junior Product Manager"]
+
+
+def test_update_ai_analysis_preserves_cover_letter_when_none(tmp_path):
+    from src.database.models import Job
+    from src.database.repository import JobRepository
+    from src.database.supabase_repo import SupabaseRepository
+
+    # SQLite JobRepository
+    sqlite_repo = JobRepository(db_path=str(tmp_path / "jobs.db"))
+    job_id = sqlite_repo.add_job(
+        Job(
+            job_id="j-cl-1",
+            title="AI Engineer",
+            company="Acme",
+            location="Sofia",
+            url="https://dev.bg/company/jobads/cl-1/",
+            description="Python & LLMs",
+            cover_letter="Existing tailored cover letter",
+        )
+    )
+    assert job_id is not None
+    assert sqlite_repo.update_ai_analysis(job_id, 88, "Strong match", ["Python"], ["Rust"], cover_letter=None) is True
+    updated = sqlite_repo.get_job_by_id(job_id)
+    assert updated is not None
+    assert updated.match_score == 88
+    assert updated.cover_letter == "Existing tailored cover letter"
+
+    # SupabaseRepository
+    captured = {}
+
+    class Q:
+        def upsert(self, payload, **kwargs):
+            captured["payload"] = payload
+            return self
+
+        def execute(self):
+            class R:
+                data = [{"id": 1}]
+            return R()
+
+    class C:
+        def table(self, _):
+            return Q()
+
+    sb_repo = SupabaseRepository.__new__(SupabaseRepository)
+    sb_repo.client = C()
+    sb_repo.user_id = "user-cl-1"
+    assert sb_repo.update_ai_analysis("job-1", 91, "Great fit", ["Python"], [], cover_letter=None) is True
+    assert "cover_letter" not in captured["payload"]
+
+
+def test_update_settings_fallback_skips_upsert_when_select_fails(monkeypatch):
+    from fastapi.testclient import TestClient
+    from src.api.dependencies import get_current_user_required
+    from src.api.main import app
+    from src.api.routers import settings as settings_router
+
+    upsert_calls = []
+
+    class FakeTable:
+        def upsert(self, payload, **kwargs):
+            upsert_calls.append(payload)
+            return self
+
+        def select(self, *_args, **_kwargs):
+            self._op = "select"
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            if getattr(self, "_op", None) == "select":
+                raise RuntimeError("transient read failure")
+            raise RuntimeError("primary upsert column mismatch")
+
+    class FakeClient:
+        def table(self, _):
+            return FakeTable()
+
+    monkeypatch.setattr(settings_router, "get_user_settings_client", lambda _tok: FakeClient())
+    app.dependency_overrides[get_current_user_required] = lambda: {
+        "id": "00000000-0000-0000-0000-000000000088",
+        "email": "settings-fb@example.com",
+        "access_token": "tok",
+    }
+    try:
+        res = TestClient(app).post("/api/settings", json={"theme": "light"})
+        assert res.status_code == 500
+        # Only the primary upsert was attempted; fallback upsert must NOT run with empty roadmap_progress.
+        assert len(upsert_calls) == 1
+        assert "roadmap_progress" not in upsert_calls[0]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_backfill_jobs_batch_filters_invalid_urls(monkeypatch):
+    from fastapi.testclient import TestClient
+    from src.api.main import app
+    from src.api.routers import jobs as jobs_router
+
+    monkeypatch.setenv("INGEST_SECRET", "batch-secret")
+    upserted = []
+
+    class FakeRepo:
+        def upsert_jobs_bg(self, items):
+            upserted.extend(items)
+            return len(items)
+
+    monkeypatch.setattr(jobs_router, "get_repository", lambda **kw: FakeRepo())
+    payload = {
+        "jobs": [
+            {"job_id": "1", "title": "XSS", "company": "Bad", "url": "javascript:alert(1)"},
+            {"job_id": "2", "title": "Phish", "company": "Evil", "url": "https://evil.com/x"},
+            {"job_id": "3", "title": "Python Dev", "company": "Good", "url": "https://www.jobs.bg/job/12345"},
+            {"job_id": "4", "title": "AI Dev", "company": "Good2", "url": "/job/67890"},
+        ]
+    }
+    res = TestClient(app).post(
+        "/api/jobs/backfill-batch",
+        json=payload,
+        headers={"X-Ingest-Secret": "batch-secret"},
+    )
+    assert res.status_code == 200
+    assert res.json()["data"]["saved_count"] == 2
+    assert [j["url"] for j in upserted] == [
+        "https://www.jobs.bg/job/12345",
+        "https://www.jobs.bg/job/67890",
+    ]
+
+
+def test_security_headers_on_health():
+    from fastapi.testclient import TestClient
+    from src.api.main import app
+
+    res = TestClient(app).get("/api/health")
+    assert res.status_code == 200
+    assert res.headers.get("x-content-type-options") == "nosniff"
+    assert res.headers.get("x-frame-options") == "DENY"
+    assert res.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert res.headers.get("cache-control") == "no-store"
+
+
+def test_rate_limit_client_ip_ignores_forged_header_in_production_without_secret(monkeypatch):
+    from types import SimpleNamespace
+    from src.api.rate_limit import client_ip
+
+    monkeypatch.delenv("PROXY_SECRET", raising=False)
+    monkeypatch.setenv("RENDER", "true")
+    req = SimpleNamespace(
+        headers={"x-client-ip": "198.51.100.7", "x-forwarded-for": "203.0.113.1"},
+        client=SimpleNamespace(host="10.0.0.5"),
+    )
+    assert client_ip(req) == "203.0.113.1"
+
+
+def test_search_task_registry_uses_rlock_and_returns_log_copies(monkeypatch):
+    import threading
+    from fastapi.testclient import TestClient
+    from src.api.dependencies import get_current_user_required
+    from src.api.main import app
+    from src.api.routers import search as search_router
+
+    assert isinstance(search_router._START_LOCK, type(threading.RLock()))
+    search_router.TASK_REGISTRY.clear()
+    monkeypatch.setattr(search_router, "execute_search_job", lambda **kwargs: None)
+    monkeypatch.setattr(search_router, "get_supabase_client", lambda: None)
+    app.dependency_overrides[get_current_user_required] = lambda: {
+        "id": "00000000-0000-0000-0000-000000000077",
+        "email": "rlock@example.com",
+        "access_token": None,
+    }
+    try:
+        client = TestClient(app)
+        start_res = client.post("/api/search/start", json={"keywords": ["Python"]})
+        assert start_res.status_code == 200
+        task_id = start_res.json()["task_id"]
+
+        status_res = client.get(f"/api/search/status/{task_id}")
+        assert status_res.status_code == 200
+        assert status_res.json()["task_id"] == task_id
+
+        list_res = client.get("/api/search/tasks")
+        assert list_res.status_code == 200
+        assert any(t["task_id"] == task_id for t in list_res.json()["tasks"])
+    finally:
+        app.dependency_overrides.clear()
+        search_router.TASK_REGISTRY.clear()

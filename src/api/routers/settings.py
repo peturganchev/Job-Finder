@@ -174,6 +174,7 @@ def update_settings(
 
                 fallback_payload = dict(update_payload)
                 cur_rp = fallback_payload.get("roadmap_progress")
+                can_fallback = True
                 if not isinstance(cur_rp, dict):
                     try:
                         existing = client.table("user_settings").select("roadmap_progress").eq("user_id", str(user_id)).limit(1).execute()
@@ -181,36 +182,38 @@ def update_settings(
                             cur_rp = existing.data[0]["roadmap_progress"]
                         else:
                             cur_rp = {}
-                    except Exception:
-                        cur_rp = {}
+                    except Exception as select_err:
+                        print(f"⚠️ Could not load existing roadmap_progress; skipping fallback upsert: {select_err}")
+                        can_fallback = False
 
-                cur_ui = cur_rp.get("_ui_preferences", {}) if isinstance(cur_rp.get("_ui_preferences"), dict) else {}
-                if req.ui_mode is not None:
-                    cur_ui["ui_mode"] = req.ui_mode
-                elif "ui_mode" not in cur_ui:
-                    cur_ui["ui_mode"] = "simple"
+                if can_fallback:
+                    cur_ui = cur_rp.get("_ui_preferences", {}) if isinstance(cur_rp.get("_ui_preferences"), dict) else {}
+                    if req.ui_mode is not None:
+                        cur_ui["ui_mode"] = req.ui_mode
+                    elif "ui_mode" not in cur_ui:
+                        cur_ui["ui_mode"] = "simple"
 
-                if req.theme is not None:
-                    cur_ui["theme"] = req.theme
-                elif "theme" not in cur_ui:
-                    cur_ui["theme"] = "dark"
+                    if req.theme is not None:
+                        cur_ui["theme"] = req.theme
+                    elif "theme" not in cur_ui:
+                        cur_ui["theme"] = "dark"
 
-                if req.max_jobs_per_source is not None:
-                    cur_ui["max_jobs_per_source"] = req.max_jobs_per_source
-                elif "max_jobs_per_source" not in cur_ui:
-                    cur_ui["max_jobs_per_source"] = 25
+                    if req.max_jobs_per_source is not None:
+                        cur_ui["max_jobs_per_source"] = req.max_jobs_per_source
+                    elif "max_jobs_per_source" not in cur_ui:
+                        cur_ui["max_jobs_per_source"] = 25
 
-                cur_rp["_ui_preferences"] = cur_ui
-                fallback_payload["roadmap_progress"] = cur_rp
-                for k in ["ui_mode", "theme", "max_jobs_per_source", "location", "remote_location"]:
-                    fallback_payload.pop(k, None)
+                    cur_rp["_ui_preferences"] = cur_ui
+                    fallback_payload["roadmap_progress"] = cur_rp
+                    for k in ["ui_mode", "theme", "max_jobs_per_source", "location", "remote_location"]:
+                        fallback_payload.pop(k, None)
 
-                try:
-                    client.table("user_settings").upsert(fallback_payload, on_conflict="user_id").execute()
-                    saved = True
-                    print("✅ Resilient user_settings upsert succeeded with embedded _ui_preferences.")
-                except Exception as final_err:
-                    print(f"⚠️ Resilient user_settings upsert failed: {final_err}")
+                    try:
+                        client.table("user_settings").upsert(fallback_payload, on_conflict="user_id").execute()
+                        saved = True
+                        print("✅ Resilient user_settings upsert succeeded with embedded _ui_preferences.")
+                    except Exception as final_err:
+                        print(f"⚠️ Resilient user_settings upsert failed: {final_err}")
         except Exception as e:
             print(f"⚠️ Error updating Supabase user_settings: {e}")
 
@@ -254,8 +257,9 @@ def verify_gemini_key(
 
     try:
         from google import genai
+        from google.genai import types
         from src.intelligence.gemini_analyzer import PREFERRED_GEMINI_MODELS
-        client = genai.Client(api_key=key)
+        client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=15_000))
         extracted = []
         # Calling models.list() triggers network auth check
         for m in client.models.list():

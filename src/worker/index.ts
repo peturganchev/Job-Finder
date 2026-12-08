@@ -102,13 +102,14 @@ export default {
       return;
     }
 
-    const from = String(message.from || '').toLowerCase();
+    const fromRaw = String(message.from || '');
+    const bareFrom = (fromRaw.match(/<([^>]+)>/)?.[1] ?? fromRaw).trim().toLowerCase();
     // Strip Gmail +tag / +caf_= auto-forward suffixes before @ when matching allowed senders.
-    const normalizedFrom = from.replace(/\+[^@]+(?=@)/, '');
+    const normalizedFrom = bareFrom.replace(/\+[^@]+(?=@)/, '');
     const allowedRaw = env.ALLOWED_DIGEST_SENDERS || 'jobs@jobs.bg,archevyn.dev@gmail.com,peturganchev93@gmail.com';
     const allowed = allowedRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    if (!allowed.some((addr) => from.includes(addr) || normalizedFrom.includes(addr))) {
-      console.warn(`Email ingest rejected sender: ${from}`);
+    if (!allowed.includes(bareFrom) && !allowed.includes(normalizedFrom)) {
+      console.warn(`Email ingest rejected sender: ${fromRaw}`);
       return;
     }
 
