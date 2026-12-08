@@ -435,11 +435,16 @@ export async function apiGetSettings(token?: string | null): Promise<SettingsDat
 
   // 1. FIRST execute the Supabase query against 'user_settings' for immediate response
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     let userId = sessionData?.session?.user?.id;
+    let userError: unknown = null;
     if (!userId && token) {
-      const { data: userData } = await supabase.auth.getUser(token);
-      userId = userData?.user?.id;
+      const userResp = await supabase.auth.getUser(token);
+      userId = userResp.data?.user?.id;
+      userError = userResp.error;
+    }
+    if (sessionError || userError || (isSignedIn && !userId)) {
+      supabaseFailed = true;
     }
 
     if (userId) {

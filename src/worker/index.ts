@@ -103,7 +103,7 @@ export default {
     }
 
     const fromRaw = String(message.from || '');
-    const bareFrom = (fromRaw.match(/<([^>]+)>/)?.[1] ?? fromRaw).trim().toLowerCase();
+    const bareFrom = (fromRaw.match(/<([^<>]+)>\s*$/)?.[1] ?? fromRaw).trim().toLowerCase();
     // Strip Gmail +tag / +caf_= auto-forward suffixes before @ when matching allowed senders.
     const normalizedFrom = bareFrom.replace(/\+[^@]+(?=@)/, '');
     const allowedRaw = env.ALLOWED_DIGEST_SENDERS || 'jobs@jobs.bg,archevyn.dev@gmail.com,peturganchev93@gmail.com';
